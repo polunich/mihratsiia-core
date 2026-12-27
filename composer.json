@@ -1,0 +1,15 @@
+{
+    "name": "polunich/mihratsiia-core",
+    "description": "versioned schema and data migrations for every plugin and theme of a WordPress installation, network-aware",
+    "type": "library",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.4"
+    },
+    "autoload": {
+        "files": [
+            "bootstrap-functions-1.0.0-rc.1.php",
+            "bootstrap-1.0.0-rc.1.php"
+        ]
+    }
+}

@@ -1,0 +1,184 @@
+{
+  "sections": [
+    {
+      "name": "migrations",
+      "title": "migrations",
+      "text": [
+        "what the code of a plugin or a theme changes in the data, and what is known of each change."
+      ],
+      "terms": [
+        {
+          "word": "migration",
+          "meaning": "a change of the database that a file describes and that is applied to a target, as `2026_01_31_000001_create_orders`."
+        },
+        {
+          "word": "versioned migration",
+          "meaning": "a migration that is applied to a target once, in the order of the names."
+        },
+        {
+          "word": "repeatable migration",
+          "meaning": "a migration whose name starts with `R__` and that is applied again whenever its file changes, as one that defines a view."
+        },
+        {
+          "word": "batched migration",
+          "meaning": "a migration applied in steps, which a time limit may stop between two of them and a later run resumes."
+        },
+        {
+          "word": "extension",
+          "meaning": "the migrations that one plugin or theme registers under one id."
+        },
+        {
+          "word": "owner",
+          "meaning": "the plugin, must-use plugin or theme that an extension belongs to, by where WordPress keeps it."
+        },
+        {
+          "word": "target",
+          "meaning": "what one application of a migration changes: the installation as a whole, one network, or one site."
+        },
+        {
+          "word": "state",
+          "meaning": "where a migration stands on a target, as `pending`, `applied` or `failed`."
+        },
+        {
+          "word": "checksum",
+          "meaning": "the digest of the contents of a migration file, by which an edit of an applied migration is found."
+        },
+        {
+          "word": "baseline",
+          "meaning": "the migrations that an extension applied with a runner of its own before, recorded as applied without running."
+        },
+        {
+          "word": "ledger",
+          "meaning": "the record of where each migration stands on each target it reached."
+        },
+        {
+          "word": "refusal",
+          "meaning": "an extension or a migration that a run would not touch, with the reason."
+        },
+        {
+          "word": "reason",
+          "meaning": "why something was refused, not reached or stopped: a code and the values that its words take."
+        }
+      ]
+    },
+    {
+      "name": "runs",
+      "title": "runs",
+      "text": [
+        "what changes the ledger, and what each change came to."
+      ],
+      "terms": [
+        {
+          "word": "run",
+          "meaning": "one execution of one kind on one site that changes the ledger, recorded in the history."
+        },
+        {
+          "word": "migrate",
+          "meaning": "the kind of run that applies the migrations which are outstanding."
+        },
+        {
+          "word": "rollback",
+          "meaning": "the kind of run that undoes the migrations one migrate run applied, the last first."
+        },
+        {
+          "word": "repair",
+          "meaning": "the kind of run that accepts the edit of an applied migration, marks one deleted whose file is gone and forgets the sites and networks that no longer exist."
+        },
+        {
+          "word": "hand-over",
+          "meaning": "the kind of run that records the owner of an extension id or gives the id to another owner."
+        },
+        {
+          "word": "forget",
+          "meaning": "the kind of run that drops what the ledger keeps of an extension id."
+        },
+        {
+          "word": "outcome",
+          "meaning": "what one migration came to on one target in a run."
+        },
+        {
+          "word": "conclusion",
+          "meaning": "what a run, a site or a job came to in one word: `success`, `warning` or `error`."
+        },
+        {
+          "word": "history",
+          "meaning": "the jobs and the runs that are kept until the job is deleted."
+        }
+      ]
+    },
+    {
+      "name": "jobs",
+      "title": "jobs",
+      "text": [
+        "the work asked of one site or of many, and how it goes on."
+      ],
+      "terms": [
+        {
+          "word": "job",
+          "meaning": "the work of one kind that a person, code or the core itself asked of the sites that a filter keeps."
+        },
+        {
+          "word": "site of a job",
+          "meaning": "a site that a job reached, with what the job came to there."
+        },
+        {
+          "word": "migration counts",
+          "meaning": "how many migrations the runs of a job changed, failed and refused, on one site or over all of them."
+        },
+        {
+          "word": "step",
+          "meaning": "the part of a job that one call performs: the work of one site."
+        },
+        {
+          "word": "entry point",
+          "meaning": "where work was asked from, as the screen of the administrator, WP-CLI or the code of a plugin."
+        },
+        {
+          "word": "trigger",
+          "meaning": "what made the core start a job by itself, as a new site."
+        },
+        {
+          "word": "lock",
+          "meaning": "what one process holds while it changes the ledger, so that no other changes it at the same time."
+        }
+      ]
+    },
+    {
+      "name": "sites",
+      "title": "sites and checks",
+      "text": [
+        "where migrations are applied, and how the state of many sites is known at once."
+      ],
+      "terms": [
+        {
+          "word": "installation",
+          "meaning": "one WordPress with its database, which holds one network of sites or several."
+        },
+        {
+          "word": "network",
+          "meaning": "a network of sites as WordPress has it; a single site is the one site of network 1."
+        },
+        {
+          "word": "site",
+          "meaning": "a site of a network, which WordPress serves by a process of its own."
+        },
+        {
+          "word": "check",
+          "meaning": "a read of the migrations of a site by a process of that site, which keeps what it found."
+        },
+        {
+          "word": "status summary",
+          "meaning": "what the last check of a site found, in counts, kept so that a list of sites reads no site."
+        },
+        {
+          "word": "overview",
+          "meaning": "the migrations of one site or of the network in counts, as they stand while it is read."
+        },
+        {
+          "word": "copy of the core",
+          "meaning": "the core as one plugin or theme bundles it; of the copies on a site WordPress loads one."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,600 @@
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: \n"
+"Project-Id-Version: mihratsiia-core 1.0.0-rc.1\n"
+"Report-Msgid-Bugs-To: \n"
+"X-Domain: mihratsiia-core\n"
+"X-Generator: \n"
+
+#. translators: %s: the directory of a copy of the core
+#: source/App/Presentation/Hooks/PrefixedCopies.php:56
+#, php-format
+msgid "the copy of the Mihratsiia core in %s is prefixed, so it never runs and nothing loads its classes: bundle the core without prefixing its namespace."
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:77
+msgid "the copies of the Mihratsiia core"
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:126
+msgid "plugins and themes bundle copies of the Mihratsiia core, and the site runs one of them, the newest it can run."
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:146
+msgid "mihratsiia"
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:178
+msgid "the site runs a copy of the Mihratsiia core older than its tables need"
+msgstr ""
+
+#. translators: %s: the lowest version of the core the tables need
+#: source/App/Presentation/Hooks/SiteHealth.php:185
+#, php-format
+msgid "the tables of the Mihratsiia core need version %s of the core or later, and the copy the site runs is older, so the core refuses to use them. run a copy of that version or newer on this site: update the plugin or theme that bundles the running copy, or activate, on this site or for the network, a plugin or theme that bundles a newer copy."
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:197
+msgid "a plugin or theme bundles a prefixed copy of the Mihratsiia core"
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:201
+msgid "a prefixed copy never runs and nothing loads its classes, so the plugin or theme that bundles it fails where it calls the core. its author should bundle the core without prefixing its namespace."
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:211
+msgid "a plugin or theme bundles a copy of the Mihratsiia core older than its tables need"
+msgstr ""
+
+#. translators: %s: the lowest version of the core the tables need
+#: source/App/Presentation/Hooks/SiteHealth.php:218
+#, php-format
+msgid "the tables of the Mihratsiia core need version %s of the core or later. a copy older than that refuses to use them where the site runs it, as when the plugin or theme that bundles the running copy is deactivated: update the plugins and themes that bundle the older copies."
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:230
+msgid "the lowest version of the Mihratsiia core its tables need could not be read"
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:234
+msgid "no copy was compared with the lowest version of the core the tables need, which could not be read: the PHP error log tells why."
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:248
+msgid "a plugin or theme that bundles a copy the site cannot run may need what that copy adds."
+msgstr ""
+
+#. translators: 1: the version of a copy of the core, 2: what the selection made of it, 3: its directory
+#: source/App/Presentation/Hooks/SiteHealth.php:284
+#, php-format
+msgid "%1$s, %2$s, older than the tables need: %3$s"
+msgstr ""
+
+#. translators: 1: the version of a copy of the core, 2: what the selection made of it, 3: its directory
+#: source/App/Presentation/Hooks/SiteHealth.php:296
+#, php-format
+msgid "%1$s, %2$s: %3$s"
+msgstr ""
+
+#: source/App/Presentation/Hooks/SiteHealth.php:308
+msgid "the site runs the newest copy of the Mihratsiia core it can run"
+msgstr ""
+
+#: source/App/Presentation/Wording.php:40
+msgid "running"
+msgstr ""
+
+#: source/App/Presentation/Wording.php:41
+msgid "prefixed, never runs"
+msgstr ""
+
+#: source/App/Presentation/Wording.php:45
+msgid "needs a newer PHP than the site runs"
+msgstr ""
+
+#: source/App/Presentation/Wording.php:49
+msgid "needs a newer WordPress than the site runs"
+msgstr ""
+
+#: source/App/Presentation/Wording.php:53
+msgid "not running, as the site runs a copy as new or newer"
+msgstr ""
+
+#: source/App/Presentation/Wording.php:57
+msgid "newer, registered after the site chose, runs from the next request"
+msgstr ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:92
+#: source/Job/Presentation/Hooks/Privacy.php:110
+#: source/Job/Presentation/Hooks/Privacy.php:245
+msgid "Mihratsiia jobs"
+msgstr ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:126
+msgid ""
+"the Mihratsiia core keeps a history of the jobs started on this site: who started each job, by the user id, and, for a request an application password authenticated, by the UUID of that password; when; and from where, the screen, the REST API, WP-CLI or the code of a plugin or a theme. it keeps no name, email address or IP address. a job is kept until an operator deletes it, on the screen of the jobs, through the REST API, with WP-CLI or from the code of a plugin or a theme. a personal data export lists these records; an erasure, and the deletion of an account, keep them as the audit of what was asked and remove the user id and the application password from them. where WordPress has several networks, an export and an erasure cover the records of the network they are asked on, and the deletion of an account those of every network.\n"
+"\n"
+"the core writes to the error log of PHP what fails with no caller to tell, as anonymizing the records of a deleted account, and names that account by its user id. where the setting of PHP zend.exception_ignore_args is off, a line may hold the arguments of the calls that failed, personal data among them. the core neither rotates nor removes the log: how long it is kept and who may read it are settings of the server."
+msgstr ""
+
+#. translators: %d: the jobs changed
+#: source/Job/Presentation/Hooks/Privacy.php:223
+#, php-format
+msgid "the history of jobs keeps %d job this user started, as the audit of what was asked, without the user id and the application password"
+msgid_plural "the history of jobs keeps %d jobs this user started, as the audit of what was asked, without the user id and the application password"
+msgstr[0] ""
+msgstr[1] ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:248
+#: source/Ledger/Presentation/Hooks/Privacy.php:256
+msgid "job"
+msgstr ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:249
+#: source/Ledger/Presentation/Hooks/Privacy.php:252
+msgid "kind"
+msgstr ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:250
+#: source/Ledger/Presentation/Hooks/Privacy.php:254
+msgid "started"
+msgstr ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:251
+#: source/Ledger/Presentation/Hooks/Privacy.php:255
+msgid "from"
+msgstr ""
+
+#: source/Job/Presentation/Hooks/Privacy.php:252
+#: source/Ledger/Presentation/Hooks/Privacy.php:257
+msgid "application password"
+msgstr ""
+
+#. translators: %s: the name of a kind of job
+#: source/Job/Presentation/RestApi/Operations/PerformStepHandler.php:108
+#, php-format
+msgid "a client takes no job of the kind %s a step on; perform it with WP-CLI or from code"
+msgstr ""
+
+#. translators: %d: the id of a job
+#: source/Job/Presentation/Wording.php:68
+#, php-format
+msgid "job %d was not found"
+msgstr ""
+
+#. translators: 1: how many bytes the parameters take, 2: how many bytes a job keeps of them
+#: source/Job/Presentation/Wording.php:74
+#, php-format
+msgid "the parameters of the job take %1$d bytes as a job keeps them, past the %2$d a job keeps; narrow what the job is asked"
+msgstr ""
+
+#. translators: 1: the id of a job, 2: a number of seconds
+#: source/Job/Presentation/Wording.php:83
+#, php-format
+msgid "a step of job %1$d may still be under way: a process performs the job, or a step of it was under way in the last %2$d seconds; stop it if it runs, and retry once no step touched it for %2$d seconds"
+msgstr ""
+
+#. translators: %d: the id of a job
+#: source/Job/Presentation/Wording.php:92
+#, php-format
+msgid "another process performs job %d; retry once it lets go"
+msgstr ""
+
+#. translators: 1: the id of a job, 2: a number of seconds
+#: source/Job/Presentation/Wording.php:100
+#, php-format
+msgid "a step of job %1$d is under way in another process; retry once it ended, after %2$d seconds at the latest"
+msgstr ""
+
+#: source/Job/Presentation/Wording.php:107
+msgid "its last call never ended"
+msgstr ""
+
+#: source/Job/Presentation/Wording.php:111
+msgid "its last call reached the time limit without moving the work on; start the job again, with a longer time limit if that repeats"
+msgstr ""
+
+#: source/Job/Presentation/Wording.php:115
+msgid "its call reached the time limit before the work was done; start the job again to go on"
+msgstr ""
+
+#. translators: %d: the id of a job
+#: source/Job/Presentation/Wording.php:121
+#, php-format
+msgid "the operator stopped job %d before it served the site"
+msgstr ""
+
+#. translators: %d: the id of a network of sites
+#: source/Job/Presentation/Wording.php:129
+#, php-format
+msgid "the installation no longer has network %d"
+msgstr ""
+
+#: source/Ledger/Presentation/Hooks/Privacy.php:85
+#: source/Ledger/Presentation/Hooks/Privacy.php:103
+#: source/Ledger/Presentation/Hooks/Privacy.php:248
+msgid "Mihratsiia migration runs"
+msgstr ""
+
+#: source/Ledger/Presentation/Hooks/Privacy.php:126
+msgid ""
+"of the database migrations run on this site, each run a step of a job that an operator or the code of a plugin or a theme started, the Mihratsiia core keeps who started each run, by the user id and the UUID of the application password, when, and from where, as it does for a job. a run is kept as long as the job it was a step of, and goes when an operator deletes that job; a job stays while the ledger of migrations names a run of it. a personal data export lists these runs; an erasure, and the deletion of an account, keep them as the audit of changes to the database and remove the user id and the application password from them. where WordPress has several networks, an export and an erasure cover the runs of the network they are asked on, and the deletion of an account those of every network.\n"
+"\n"
+"the runs also keep what the code of the migrations writes: the lines a migration logs, the errors it throws and the queries of it that fail, with the errors the database gave. the core cannot tell personal data in that text, so a personal data export does not list it and an erasure does not remove it; it is kept as long as its run."
+msgstr ""
+
+#. translators: %d: the runs changed
+#: source/Ledger/Presentation/Hooks/Privacy.php:223
+#, php-format
+msgid "the history of database migrations keeps %d run this user started, as the audit of the database, without the user id and the application password"
+msgid_plural "the history of database migrations keeps %d runs this user started, as the audit of the database, without the user id and the application password"
+msgstr[0] ""
+msgstr[1] ""
+
+#: source/Ledger/Presentation/Hooks/Privacy.php:251
+msgid "run"
+msgstr ""
+
+#: source/Ledger/Presentation/Hooks/Privacy.php:253
+msgid "site"
+msgstr ""
+
+#. translators: %s: the name of a migration
+#: source/Ledger/Presentation/Wording.php:75
+#, php-format
+msgid "applied migration %s is missing on disk; repair marks it deleted"
+msgstr ""
+
+#. translators: %s: the name of a migration
+#: source/Ledger/Presentation/Wording.php:83
+#, php-format
+msgid "applied migration %s was altered after it was applied; repair accepts the edit"
+msgstr ""
+
+#. translators: 1: the id of a job, 2: how many runs of it the ledger names
+#: source/Ledger/Presentation/Wording.php:94
+#, php-format
+msgid "the ledger names %2$d run of job %1$d as the last to write a migration; the job stays until later runs write those migrations"
+msgid_plural "the ledger names %2$d runs of job %1$d as the last to write a migration; the job stays until later runs write those migrations"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: the id of a job, 2: the id of the job that rolled runs of it back, 3: how many runs
+#: source/Ledger/Presentation/Wording.php:106
+#, php-format
+msgid "job %2$d rolled back %3$d run of job %1$d; delete the two jobs together"
+msgid_plural "job %2$d rolled back %3$d runs of job %1$d; delete the two jobs together"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: the id of a run
+#: source/Ledger/Presentation/Wording.php:118
+#, php-format
+msgid "run %d was not found"
+msgstr ""
+
+#. translators: 1: the id of a job, 2: the id of a run
+#: source/Ledger/Presentation/Wording.php:123
+#, php-format
+msgid "run %2$d of job %1$d is the latest run, whose id the next run follows; the job stays until another run follows it"
+msgstr ""
+
+#: source/Ledger/Presentation/Wording.php:130
+msgid "it is another site than the one this process serves; a process of that site serves it"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Ledger/Presentation/Wording.php:136
+#, php-format
+msgid "runs after extension \"%s\", which is refused"
+msgstr ""
+
+#. translators: 1: the id of an extension, 2: the address of a site
+#: source/Ledger/Presentation/Wording.php:145
+#, php-format
+msgid "extension \"%1$s\" is registered by code active on %2$s, which would apply its migrations again: deactivate that code on %2$s first"
+msgstr ""
+
+#. translators: 1: the id of an extension, 2: the kind of code it belongs to, a plugin, a must-use plugin or a theme, 3: where that code lies
+#: source/Ledger/Presentation/Wording.php:156
+#, php-format
+msgid "extension \"%1$s\" belongs to the %2$s %3$s, which is installed and would apply its migrations again: delete it first"
+msgstr ""
+
+#. translators: %s: what the code threw, as PHP or the database wrote it, in english
+#: source/Ledger/Presentation/Wording.php:167
+#, php-format
+msgid "rollback failed: %s"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Ledger/Presentation/Wording.php:172
+#, php-format
+msgid "extension \"%s\" is not registered in this process"
+msgstr ""
+
+#: source/Ledger/Presentation/Wording.php:178
+msgid "the file is missing on disk"
+msgstr ""
+
+#. translators: %d: how many networks of sites the installation of WordPress holds
+#: source/Ledger/Presentation/Wording.php:185
+#, php-format
+msgid "the migration applies to the whole installation, which %d network shares; write a migration that undoes it"
+msgid_plural "the migration applies to the whole installation, which %d networks share; write a migration that undoes it"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: the id of a site
+#: source/Ledger/Presentation/Wording.php:195
+#, php-format
+msgid "the network no longer has site %d"
+msgstr ""
+
+#. translators: %d: the id of a site
+#: source/Ledger/Presentation/Wording.php:200
+#, php-format
+msgid "site %d is another site than the one this process serves; roll the migrate run back in a process of that site"
+msgstr ""
+
+#: source/Ledger/Presentation/Wording.php:206
+msgid "the file was altered after it was applied"
+msgstr ""
+
+#: source/Ledger/Presentation/Wording.php:210
+msgid "the migration is not reversible"
+msgstr ""
+
+#. translators: %d: how many refusals of a run the history left out
+#: source/Ledger/Presentation/Wording.php:217
+#, php-format
+msgid "%d more refusal was left out"
+msgid_plural "%d more refusals were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: that an extension belongs to code that is no longer installed, 2: the kind of code that registers it, a plugin, a must-use plugin or a theme, 3: the address of a site, 4: the id of the extension
+#: source/Ledger/Presentation/Wording.php:240
+#, php-format
+msgid "%1$s: if the %2$s is the same product moved, \"wp --url=%3$s mihratsiia migration hand-over %4$s\" hands the id over to it; if it is another product, deactivate it on %3$s, then \"wp --url=%3$s mihratsiia migration forget %4$s\" frees the id for it"
+msgstr ""
+
+#. translators: 1: that another process holds the lock, 2: the id of a run, 3: its kind, as migrate, repair, rollback, hand-over or forget, 4: the id of its job, 5: where it was asked from, as admin, application, CLI, PHP or automatic, 6: when it started
+#: source/Ledger/Presentation/Wording.php:291
+#, php-format
+msgid "%1$s: run %2$d, a %3$s run of job %4$d asked from %5$s, running since %6$s"
+msgstr ""
+
+#. translators: 1: that another process holds the lock, 2: the id of a run, 3: its kind, as migrate, repair, rollback, hand-over or forget, 4: the id of its job, 5: where it was asked from, as admin, application, CLI, PHP or automatic, 6: the id of the user who asked, 7: when it started
+#: source/Ledger/Presentation/Wording.php:312
+#, php-format
+msgid "%1$s: run %2$d, a %3$s run of job %4$d asked from %5$s by user %6$d, running since %7$s"
+msgstr ""
+
+#. translators: 1: the id an extension was registered under, 2: how many characters an id has at most
+#: source/Migration/Presentation/Wording.php:64
+#, php-format
+msgid "extension id \"%1$s\" is not 1 to %2$d characters of a-z, 0-9, \"_\" and \"-\", starting with a letter or digit"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Migration/Presentation/Wording.php:73
+#, php-format
+msgid "extension \"%s\" names no migration directory"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Migration/Presentation/Wording.php:81
+#, php-format
+msgid "extension \"%s\" names a migration directory by an empty path"
+msgstr ""
+
+#. translators: 1: the path of a directory, 2: the id of an extension
+#: source/Migration/Presentation/Wording.php:90
+#, php-format
+msgid "migration directory %1$s of extension \"%2$s\" does not exist or cannot be read"
+msgstr ""
+
+#. translators: 1: the id of an extension, 2: a kind of code, a plugin, a must-use plugin or a theme, 3: the path of its file or the name of its directory
+#: source/Migration/Presentation/Wording.php:101
+#, php-format
+msgid "extension \"%1$s\" names the %2$s %3$s, which is not installed"
+msgstr ""
+
+#. translators: 1: the id of an extension, 2: the kind of code that registers it, a plugin, a must-use plugin or a theme, 3: where that code lies, 4: the kind of code the extension belongs to, 5: where that code lies, 6: the address of a site
+#: source/Migration/Presentation/Wording.php:115
+#, php-format
+msgid "extension \"%1$s\" of the %2$s %3$s on %6$s belongs to the %4$s %5$s, which is installed: an id has one owner on the installation"
+msgstr ""
+
+#. translators: 1: the id of an extension, 2: the kind of code that registers it, a plugin, a must-use plugin or a theme, 3: where that code lies, 4: the kind of code the extension belongs to, 5: where that code lay, 6: the address of a site
+#: source/Migration/Presentation/Wording.php:132
+#, php-format
+msgid "extension \"%1$s\" of the %2$s %3$s on %6$s belongs to the %4$s %5$s, which is no longer installed"
+msgstr ""
+
+#. translators: 1: the id of an extension, 2: what its code threw, in english
+#: source/Migration/Presentation/Wording.php:146
+#, php-format
+msgid "the baseline of extension \"%1$s\" cannot be read: %2$s"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Migration/Presentation/Wording.php:155
+#, php-format
+msgid "extension \"%s\" declares that it runs after itself"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Migration/Presentation/Wording.php:163
+#, php-format
+msgid "extension \"%s\" is registered twice"
+msgstr ""
+
+#. translators: %s: the id of an extension
+#: source/Migration/Presentation/Wording.php:168
+#, php-format
+msgid "no extension \"%s\" is registered in this process"
+msgstr ""
+
+#. translators: %s: the ids of extensions, joined by commas
+#: source/Migration/Presentation/Wording.php:176
+#, php-format
+msgid "extensions %s declare that each runs after another, in a cycle"
+msgstr ""
+
+#. translators: 1: the path of a migration file, 2: the extension of the file name, 3: the prefix of a repeatable migration, 4: how many characters a name has at most
+#: source/Migration/Presentation/Wording.php:187
+#, php-format
+msgid "migration file %1$s is misnamed: the name before %2$s is <yyyy>_<mm>_<dd>_<name>, or %3$s<name> for a repeatable one, in a-z, A-Z, 0-9 and \"_\", %4$d characters at most"
+msgstr ""
+
+#. translators: 1: the name of a migration, 2: the id of an extension
+#: source/Migration/Presentation/Wording.php:199
+#, php-format
+msgid "migration %1$s of extension \"%2$s\" exists in two of its directories"
+msgstr ""
+
+#. translators: %s: the path of a migration file
+#: source/Migration/Presentation/Wording.php:208
+#, php-format
+msgid "migration file %s cannot be read"
+msgstr ""
+
+#. translators: 1: the path of a migration file, 2: the PHP type it returns
+#: source/Migration/Presentation/Wording.php:214
+#, php-format
+msgid "migration file %1$s returns %2$s, neither a Migration nor a Batched nor anything a registered adapter knows"
+msgstr ""
+
+#. translators: %s: the path of a migration file
+#: source/Migration/Presentation/Wording.php:223
+#, php-format
+msgid "migration file %s is repeatable and returns a Batched migration; a repeatable one is applied whole, through up()"
+msgstr ""
+
+#. translators: %s: the path of a migration file
+#: source/Migration/Presentation/Wording.php:231
+#, php-format
+msgid "migration file %s returns an object that is both a Migration and Batched"
+msgstr ""
+
+#: source/Migration/Presentation/Wording.php:248
+msgid "must-use plugin"
+msgstr ""
+
+#: source/Migration/Presentation/Wording.php:252
+msgid "plugin"
+msgstr ""
+
+#: source/Migration/Presentation/Wording.php:253
+msgid "theme"
+msgstr ""
+
+#. translators: %s: what the code threw, as PHP or the database wrote it, in english
+#: source/Shared/Presentation/Wording.php:48
+#, php-format
+msgid "failed: %s"
+msgstr ""
+
+#: source/Shared/Presentation/Wording.php:67
+msgid "another process holds the lock; retry once it lets go"
+msgstr ""
+
+#. translators: %d: how many seconds this process waited for the lock
+#: source/Shared/Presentation/Wording.php:76
+#, php-format
+msgid "another process holds the lock after %d s of waiting; retry once it lets go"
+msgid_plural "another process holds the lock after %d s of waiting; retry once it lets go"
+msgstr[0] ""
+msgstr[1] ""
+
+#: source/Shared/Presentation/Wording.php:93
+msgid "another network of the installation is changing what the networks share; retry once it is done"
+msgstr ""
+
+#. translators: %d: how many seconds this process waited for the other network
+#: source/Shared/Presentation/Wording.php:102
+#, php-format
+msgid "another network of the installation is still changing what the networks share after %d s of waiting; retry once it is done"
+msgid_plural "another network of the installation is still changing what the networks share after %d s of waiting; retry once it is done"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: the address of a site, 2: why the request failed, as the transport told it
+#: source/Site/Presentation/Wording.php:61
+#, php-format
+msgid "the server could not reach %1$s: %2$s"
+msgstr ""
+
+#. translators: %s: the address of a site
+#: source/Site/Presentation/Wording.php:67
+#, php-format
+msgid "the server could not reach %s: PHP may not start a process, as proc_open() is disabled"
+msgstr ""
+
+#. translators: %s: the address of a site
+#: source/Site/Presentation/Wording.php:75
+#, php-format
+msgid "the server could not reach %s: PHP could not start a WP-CLI process"
+msgstr ""
+
+#. translators: %s: the address of a site
+#: source/Site/Presentation/Wording.php:83
+#, php-format
+msgid "the server could not reach %s: the WP-CLI script is unknown, as $argv[0] is not set"
+msgstr ""
+
+#. translators: 1: the address of a site, 2: the exit code of a process
+#: source/Site/Presentation/Wording.php:92
+#, php-format
+msgid "the server got no result from %1$s: the WP-CLI process of the site ended with exit code %2$d and no answer"
+msgstr ""
+
+#. translators: %d: the id of a site
+#: source/Site/Presentation/Wording.php:101
+#, php-format
+msgid "the network has no site %d"
+msgstr ""
+
+#. translators: %d: the id of a site
+#: source/Site/Presentation/Wording.php:106
+#, php-format
+msgid "the server could not reach site %d: it belongs to another network"
+msgstr ""
+
+#. translators: 1: the id of the site a call is for, 2: the id of the site whose process its address reached
+#: source/Site/Presentation/Wording.php:115
+#, php-format
+msgid "the server could not reach site %1$d: its address leads to a process of site %2$d"
+msgstr ""
+
+#. translators: 1: the address of a site, 2: an HTTP status code, 3: the address it redirects to
+#: source/Site/Presentation/Wording.php:130
+#, php-format
+msgid "the server got no result from %1$s: it answered %2$d, a redirect to %3$s, which a loopback does not follow"
+msgstr ""
+
+#. translators: 1: the address of a site, 2: what was wrong with its answer, in english
+#: source/Site/Presentation/Wording.php:141
+#, php-format
+msgid "the server got no result from %1$s that the Mihratsiia core reads: %2$s"
+msgstr ""
+
+#. translators: 1: the address of a site, 2: an HTTP status code
+#: source/Site/Presentation/Wording.php:164
+#, php-format
+msgid "the server got no result from %1$s: it answered %2$d"
+msgstr ""
+
+#. translators: 1: the address of a site, 2: an HTTP status code, 3: what the site said
+#: source/Site/Presentation/Wording.php:176
+#, php-format
+msgid "the server got no result from %1$s: it answered %2$d: %3$s"
+msgstr ""

@@ -8,6 +8,7 @@
       "hooks": [
         {
           "name": "mihratsiia_migration_register",
+          "slug": "mihratsiia-migration-register",
           "kind": "action",
           "description": "fires for the plugins and the theme of the process to register the extensions of their migrations, when the core first reads them, after `after_setup_theme`",
           "details": [],
@@ -28,8 +29,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Registry",
-          "shortName": "Registry",
           "title": "Registry",
+          "slug": "registry",
+          "declaration": [
+            {
+              "text": "final class Registry",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -149,8 +156,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Extension",
-          "shortName": "Extension",
           "title": "Extension",
+          "slug": "extension",
+          "declaration": [
+            {
+              "text": "final readonly class Extension",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -697,8 +710,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Adapter",
-          "shortName": "Adapter",
           "title": "Extensions\\Adapter",
+          "slug": "extensions-adapter",
+          "declaration": [
+            {
+              "text": "interface Adapter",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -802,8 +821,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Infrastructure\\Laravel\\Adapter",
-          "shortName": "Adapter",
           "title": "Laravel\\Adapter",
+          "slug": "laravel-adapter",
+          "declaration": [
+            {
+              "text": "final readonly class Adapter implements ",
+              "class": null
+            },
+            {
+              "text": "Extensions\\Adapter",
+              "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Adapter"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -978,8 +1007,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Files\\MigrationFile",
-          "shortName": "MigrationFile",
           "title": "MigrationFile",
+          "slug": "migration-file",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationFile",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -1007,6 +1042,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationName",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationName"
+                },
+                {
+                  "text": " $name",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1022,6 +1071,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationCategory",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Files\\MigrationCategory"
+                },
+                {
+                  "text": " $category",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1037,6 +1100,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "ExtensionId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\ExtensionId"
+                },
+                {
+                  "text": " $extensionId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1052,6 +1129,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "TargetKind",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\TargetKind"
+                },
+                {
+                  "text": " $targetKind",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1067,6 +1158,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $path",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1146,8 +1243,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Baselines\\Baseline",
-          "shortName": "Baseline",
           "title": "Baseline",
+          "slug": "baseline",
+          "declaration": [
+            {
+              "text": "interface Baseline",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -1204,8 +1307,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Baselines\\BaselineEntry",
-          "shortName": "BaselineEntry",
           "title": "BaselineEntry",
+          "slug": "baseline-entry",
+          "declaration": [
+            {
+              "text": "final readonly class BaselineEntry",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -1227,6 +1336,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationName",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationName"
+                },
+                {
+                  "text": " $migrationName",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1242,6 +1365,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Checksum",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Files\\Checksum"
+                },
+                {
+                  "text": "|null $checksum",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1261,6 +1398,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1276,6 +1427,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $applicationTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1403,8 +1560,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Migration",
-          "shortName": "Migration",
           "title": "Migration",
+          "slug": "migration",
+          "declaration": [
+            {
+              "text": "interface Migration",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -1470,8 +1633,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Batched",
-          "shortName": "Batched",
           "title": "Batched",
+          "slug": "batched",
+          "declaration": [
+            {
+              "text": "interface Batched",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -1556,8 +1725,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Reversible",
-          "shortName": "Reversible",
           "title": "Reversible",
+          "slug": "reversible",
+          "declaration": [
+            {
+              "text": "interface Reversible",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -1622,8 +1797,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Conditional",
-          "shortName": "Conditional",
           "title": "Conditional",
+          "slug": "conditional",
+          "declaration": [
+            {
+              "text": "interface Conditional",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -1686,8 +1867,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Context",
-          "shortName": "Context",
           "title": "Context",
+          "slug": "context",
+          "declaration": [
+            {
+              "text": "final class Context",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -1708,6 +1895,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": " $migrationId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1723,6 +1924,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -1792,6 +2007,7 @@
       "hooks": [
         {
           "name": "mihratsiia_core_loaded",
+          "slug": "mihratsiia-core-loaded",
           "kind": "action",
           "description": "fires once the core has booted from the copy the site runs, the newest of the copies the plugins and themes bundle that the site can run: at `after_setup_theme`, or at once where the first copy loads after it. the classes of the core load from then on. where the site can run none of the copies, each prefixed or needing a newer PHP or wordpress, the core does not boot and the action does not fire",
           "details": [],
@@ -1799,6 +2015,7 @@
         },
         {
           "name": "mihratsiia_core_copies",
+          "slug": "mihratsiia-core-copies",
           "kind": "filter",
           "description": "filters the copies of the core on the site: the bootstrap of each adds its own, and the newest copy no tool prefixed selects the one that runs at `after_setup_theme`. code outside the core adds none, and takes one off only before the selection: the core runs from a copy the filter holds",
           "details": [],
@@ -1819,8 +2036,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Core",
-          "shortName": "Core",
           "title": "Core",
+          "slug": "core",
+          "declaration": [
+            {
+              "text": "final class Core",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -2475,8 +2698,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\Migrator",
-          "shortName": "Migrator",
           "title": "Migrator",
+          "slug": "migrator",
+          "declaration": [
+            {
+              "text": "final readonly class Migrator",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -2487,9 +2716,13 @@
           "interfaces": [],
           "isSealed": false,
           "isExhaustive": false,
-          "description": "the runs on the migrations of the extensions, for code outside the core. each run is a job, so the history and the screen show it as asked from PHP by the current user; reading the status records nothing.",
+          "description": "the runs on the migrations of the extensions, for code outside the core. each run is a job, so the history shows it as asked from PHP by the current user; reading the status records nothing.",
           "details": [
-            "- `check()`, `migrate()`, `repair()`, `rollBack()`, `handOver()` and `forget()` work on the installation, on the network and on this process's own site, with the extensions registered in this process: each performs its job at once, within the limits of this process, and hands back what it did - `startCheck()`, `startMigrateRun()` and `startRepair()` start a job of any sites and hand it back at once, with none of them served: `JobControl` performs it, in this process or in any other. each site is served by a process that loads the code of that site - `startNetworkMigrateRun()` and `startNetworkRepair()` start one of the installation and the network alone in the same way, over the sites the core chooses: those that register what is to be done there (`networkStatus()`)",
+            [
+              "`check()`, `migrate()`, `repair()`, `rollBack()`, `handOver()` and `forget()` work on the installation, on the network and on this process's own site, with the extensions registered in this process: each performs its job at once, within the limits of this process, and hands back what it did",
+              "`startCheck()`, `startMigrateRun()` and `startRepair()` start a job of any sites and hand it back at once, with none of them served: `JobControl` performs it, in this process or in any other. each site is served by a process that loads the code of that site",
+              "`startNetworkMigrateRun()` and `startNetworkRepair()` start one of the installation and the network alone in the same way, over the sites the core chooses: those that register what is to be done there (`networkStatus()`)"
+            ],
             "every call sees the network of this process alone: its sites, its jobs and its runs.",
             "`status()` and the calls that perform their job at once are of the site whose plugins and theme this process loaded. `switch_to_blog()` loads none, so until `restore_current_blog()` they throw a `LogicException`, all but `forget()`, which is of every site. code that goes over the sites reads each by its id (`siteStatus()`) and starts a job of them (`startMigrateRun()`, `JobControl::perform()`)"
           ],
@@ -4963,8 +5196,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Limits",
-          "shortName": "Limits",
           "title": "Limits",
+          "slug": "limits",
+          "declaration": [
+            {
+              "text": "final readonly class Limits",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -4986,6 +5225,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $lockWaitSeconds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5001,6 +5246,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly float|null $timeLimitSeconds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5086,8 +5337,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\StatusRecord",
-          "shortName": "StatusRecord",
           "title": "StatusRecord",
+          "slug": "status-record",
+          "declaration": [
+            {
+              "text": "final readonly class StatusRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -5109,6 +5366,28 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Page",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Paging\\Page"
+                },
+                {
+                  "text": "<",
+                  "class": null
+                },
+                {
+                  "text": "MigrationRecord",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\MigrationRecord"
+                },
+                {
+                  "text": "> $migrations",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5136,6 +5415,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "Refusal",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Refusal"
+                },
+                {
+                  "text": "> $refusals",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5158,8 +5451,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\MigrationRecord",
-          "shortName": "MigrationRecord",
           "title": "MigrationRecord",
+          "slug": "migration-record",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -5181,6 +5480,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": " $migrationId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5196,6 +5509,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5211,6 +5538,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Entries\\State",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Entries\\State"
+                },
+                {
+                  "text": " $state",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5226,6 +5567,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "ChecksumState",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Status\\ChecksumState"
+                },
+                {
+                  "text": "|null $checksum",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5245,6 +5600,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $isOutstanding",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5260,6 +5621,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $runId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5275,6 +5642,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $startTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5290,6 +5663,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $finishTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5305,6 +5684,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $durationMilliseconds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5320,6 +5705,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $error",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5339,6 +5738,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $validationError",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5358,6 +5771,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $registeringSiteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -5372,8 +5791,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Entries\\State",
-          "shortName": "State",
           "title": "Entries\\State",
+          "slug": "entries-state",
+          "declaration": [
+            {
+              "text": "enum State: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -5478,8 +5903,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Status\\ChecksumState",
-          "shortName": "ChecksumState",
           "title": "ChecksumState",
+          "slug": "checksum-state",
+          "declaration": [
+            {
+              "text": "enum ChecksumState: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -5520,8 +5951,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report",
-          "shortName": "Report",
           "title": "Report",
+          "slug": "report",
+          "declaration": [
+            {
+              "text": "interface Report",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -5697,8 +6134,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Migrate\\MigrateReport",
-          "shortName": "MigrateReport",
           "title": "MigrateReport",
+          "slug": "migrate-report",
+          "declaration": [
+            {
+              "text": "final readonly class MigrateReport implements ",
+              "class": null
+            },
+            {
+              "text": "Report",
+              "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -5727,6 +6174,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunId"
+                },
+                {
+                  "text": " $runId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6000,8 +6461,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\RollBack\\RollBackReport",
-          "shortName": "RollBackReport",
           "title": "RollBackReport",
+          "slug": "roll-back-report",
+          "declaration": [
+            {
+              "text": "final readonly class RollBackReport implements ",
+              "class": null
+            },
+            {
+              "text": "Report",
+              "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -6030,6 +6501,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunId"
+                },
+                {
+                  "text": "|null $undoneRunId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6307,8 +6792,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Repair\\RepairReport",
-          "shortName": "RepairReport",
           "title": "RepairReport",
+          "slug": "repair-report",
+          "declaration": [
+            {
+              "text": "final readonly class RepairReport implements ",
+              "class": null
+            },
+            {
+              "text": "Report",
+              "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -6337,6 +6832,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": "> $realignedMigrationIds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6360,6 +6869,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": "> $deletedMigrationIds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6383,6 +6906,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "ForgottenTarget",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Repair\\ForgottenTarget"
+                },
+                {
+                  "text": "> $forgottenTargets",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6564,8 +7101,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Repair\\ForgottenTarget",
-          "shortName": "ForgottenTarget",
           "title": "ForgottenTarget",
+          "slug": "forgotten-target",
+          "declaration": [
+            {
+              "text": "final readonly class ForgottenTarget",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -6587,6 +7130,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6602,6 +7159,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $migrationCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6616,8 +7179,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\HandOver\\HandOverReport",
-          "shortName": "HandOverReport",
           "title": "HandOverReport",
+          "slug": "hand-over-report",
+          "declaration": [
+            {
+              "text": "final readonly class HandOverReport implements ",
+              "class": null
+            },
+            {
+              "text": "Report",
+              "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -6646,6 +7219,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "ExtensionId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\ExtensionId"
+                },
+                {
+                  "text": " $extensionId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6661,6 +7248,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Owner",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Owners\\Owner"
+                },
+                {
+                  "text": "|null $previousOwner",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6680,6 +7281,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Owner",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Owners\\Owner"
+                },
+                {
+                  "text": "|null $owner",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6880,8 +7495,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Forget\\ForgetReport",
-          "shortName": "ForgetReport",
           "title": "ForgetReport",
+          "slug": "forget-report",
+          "declaration": [
+            {
+              "text": "final readonly class ForgetReport implements ",
+              "class": null
+            },
+            {
+              "text": "Report",
+              "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -6910,6 +7535,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "ExtensionId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\ExtensionId"
+                },
+                {
+                  "text": " $extensionId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6925,6 +7564,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": "> $forgottenMigrationIds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -6948,6 +7601,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Owner",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Owners\\Owner"
+                },
+                {
+                  "text": "|null $forgottenOwner",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7125,8 +7792,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\App\\Domain\\UninstallReport",
-          "shortName": "UninstallReport",
           "title": "UninstallReport",
+          "slug": "uninstall-report",
+          "declaration": [
+            {
+              "text": "final readonly class UninstallReport",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -7255,8 +7928,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Outcome",
-          "shortName": "Outcome",
           "title": "Outcome",
+          "slug": "outcome",
+          "declaration": [
+            {
+              "text": "final readonly class Outcome",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -7278,6 +7957,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": " $migrationId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7293,6 +7986,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7308,6 +8015,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Result",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Result"
+                },
+                {
+                  "text": " $result",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7323,6 +8044,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $durationMilliseconds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7338,6 +8065,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $error",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7357,6 +8098,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<string> $messages",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7371,8 +8118,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Result",
-          "shortName": "Result",
           "title": "Result",
+          "slug": "result",
+          "declaration": [
+            {
+              "text": "enum Result: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -7443,8 +8196,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Refusal",
-          "shortName": "Refusal",
           "title": "Refusal",
+          "slug": "refusal",
+          "declaration": [
+            {
+              "text": "final readonly class Refusal",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -7466,6 +8225,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $subject",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7481,6 +8246,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7496,6 +8275,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "TargetKind",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\TargetKind"
+                },
+                {
+                  "text": "> $targetKinds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7518,8 +8311,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\StatusSummaryRecord",
-          "shortName": "StatusSummaryRecord",
           "title": "StatusSummaryRecord",
+          "slug": "status-summary-record",
+          "declaration": [
+            {
+              "text": "final readonly class StatusSummaryRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -7541,6 +8340,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $siteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7556,6 +8361,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $outstandingCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7571,6 +8382,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $failedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7586,6 +8403,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $invalidCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7601,6 +8424,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $refusalCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7616,6 +8445,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $checkTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7631,6 +8466,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $error",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7650,6 +8499,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool|null $isStale",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7664,8 +8519,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\SiteOverviewRecord",
-          "shortName": "SiteOverviewRecord",
           "title": "SiteOverviewRecord",
+          "slug": "site-overview-record",
+          "declaration": [
+            {
+              "text": "final readonly class SiteOverviewRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -7687,6 +8548,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $siteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7702,6 +8569,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $outstandingCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7717,6 +8590,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $failedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7732,6 +8611,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $invalidCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7747,6 +8632,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $refusalCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7761,8 +8652,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\NetworkOverviewRecord",
-          "shortName": "NetworkOverviewRecord",
           "title": "NetworkOverviewRecord",
+          "slug": "network-overview-record",
+          "declaration": [
+            {
+              "text": "final readonly class NetworkOverviewRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -7784,6 +8681,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $siteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7799,6 +8702,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $blockedSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7814,6 +8723,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $neverCheckedSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7829,6 +8744,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $staleSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7844,6 +8765,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $outstandingSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7859,6 +8786,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $failedSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7874,6 +8807,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $invalidSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7889,6 +8828,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $refusedSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7904,6 +8849,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $unreachedSiteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7919,6 +8870,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $oldestCheckTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7934,6 +8891,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $networkOutstandingCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7949,6 +8912,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $networkFailedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7964,6 +8933,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $networkInvalidCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7979,6 +8954,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $networkRefusalCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -7993,8 +8974,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\App\\Presentation\\PublicApi\\CopyRecord",
-          "shortName": "CopyRecord",
           "title": "CopyRecord",
+          "slug": "copy-record",
+          "declaration": [
+            {
+              "text": "final readonly class CopyRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -8016,6 +9003,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $version",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8031,6 +9024,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Standing",
+                  "class": "Polunich\\Mihratsiia\\Core\\App\\Domain\\Standing"
+                },
+                {
+                  "text": " $standing",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8046,6 +9053,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $directory",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8061,6 +9074,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $namespace",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8076,6 +9095,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $requiredPhpVersion",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8091,6 +9116,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $requiredWordPressVersion",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8106,6 +9137,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $canUseTables",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -8120,8 +9157,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\App\\Domain\\Standing",
-          "shortName": "Standing",
           "title": "Standing",
+          "slug": "standing",
+          "declaration": [
+            {
+              "text": "enum Standing: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -8190,8 +9233,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Presentation\\PublicApi\\JobControl",
-          "shortName": "JobControl",
           "title": "JobControl",
+          "slug": "job-control",
+          "declaration": [
+            {
+              "text": "final readonly class JobControl",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -9063,8 +10112,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Presentation\\PublicApi\\StepRecord",
-          "shortName": "StepRecord",
           "title": "StepRecord",
+          "slug": "step-record",
+          "declaration": [
+            {
+              "text": "final readonly class StepRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -9086,6 +10141,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "JobRecord",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Presentation\\PublicApi\\JobRecord"
+                },
+                {
+                  "text": " $job",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9101,6 +10170,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $siteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9116,6 +10191,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "JobSiteState",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Sites\\JobSiteState"
+                },
+                {
+                  "text": "|null $siteState",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9135,6 +10224,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Conclusion",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Kinds\\Conclusion"
+                },
+                {
+                  "text": "|null $siteConclusion",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9154,6 +10257,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $callsAgain",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9169,6 +10278,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $hasSitesLeft",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9184,6 +10299,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9202,8 +10331,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Presentation\\PublicApi\\JobRecord",
-          "shortName": "JobRecord",
           "title": "JobRecord",
+          "slug": "job-record",
+          "declaration": [
+            {
+              "text": "final readonly class JobRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -9225,6 +10360,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $id",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9240,6 +10381,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $networkId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9255,6 +10402,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly array<string, mixed> $parameters",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9270,6 +10423,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly array<string, mixed>|null $siteFilter",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9285,6 +10444,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Domain\\State",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\State"
+                },
+                {
+                  "text": " $state",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9300,6 +10473,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Conclusion",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Kinds\\Conclusion"
+                },
+                {
+                  "text": " $conclusion",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9315,6 +10502,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $concurrency",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9330,6 +10523,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $siteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9345,6 +10544,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $finishedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9360,6 +10565,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $completedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9375,6 +10586,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $unreachedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9390,6 +10607,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $incompleteCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9405,6 +10628,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "EntryPoint",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Origin\\EntryPoint"
+                },
+                {
+                  "text": " $entryPoint",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9420,6 +10657,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Trigger",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Origin\\Trigger"
+                },
+                {
+                  "text": "|null $trigger",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9439,6 +10690,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $userId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9454,6 +10711,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string|null $userName",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9469,6 +10732,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "StopCause",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Stoppages\\StopCause"
+                },
+                {
+                  "text": "|null $stopCause",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9488,6 +10765,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $stopReason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9507,6 +10798,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable $startTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9522,6 +10819,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable $activityTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9537,6 +10840,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $finishTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9551,8 +10860,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Presentation\\PublicApi\\JobSiteRecord",
-          "shortName": "JobSiteRecord",
           "title": "JobSiteRecord",
+          "slug": "job-site-record",
+          "declaration": [
+            {
+              "text": "final readonly class JobSiteRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -9574,6 +10889,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $jobId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9589,6 +10910,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $siteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9604,6 +10931,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "JobSiteState",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Sites\\JobSiteState"
+                },
+                {
+                  "text": " $state",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9619,6 +10960,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Conclusion",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Kinds\\Conclusion"
+                },
+                {
+                  "text": "|null $conclusion",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9638,6 +10993,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $callCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9653,6 +11014,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9672,6 +11047,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable $startTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9687,6 +11068,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $finishTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9701,8 +11088,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\RunCounts",
-          "shortName": "RunCounts",
           "title": "RunCounts",
+          "slug": "run-counts",
+          "declaration": [
+            {
+              "text": "final readonly class RunCounts",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -9724,6 +11117,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $changedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9739,6 +11138,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $failedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9754,6 +11159,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $refusalCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -9796,8 +11207,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\State",
-          "shortName": "State",
           "title": "Domain\\State",
+          "slug": "domain-state",
+          "declaration": [
+            {
+              "text": "enum State: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -9848,8 +11265,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Sites\\JobSiteState",
-          "shortName": "JobSiteState",
           "title": "JobSiteState",
+          "slug": "job-site-state",
+          "declaration": [
+            {
+              "text": "enum JobSiteState: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -9905,8 +11328,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Kinds\\Conclusion",
-          "shortName": "Conclusion",
           "title": "Conclusion",
+          "slug": "conclusion",
+          "declaration": [
+            {
+              "text": "enum Conclusion: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -9952,8 +11381,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Stoppages\\StopCause",
-          "shortName": "StopCause",
           "title": "StopCause",
+          "slug": "stop-cause",
+          "declaration": [
+            {
+              "text": "enum StopCause: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -10004,8 +11439,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Origin\\EntryPoint",
-          "shortName": "EntryPoint",
           "title": "EntryPoint",
+          "slug": "entry-point",
+          "declaration": [
+            {
+              "text": "enum EntryPoint: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -10061,8 +11502,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Origin\\Trigger",
-          "shortName": "Trigger",
           "title": "Trigger",
+          "slug": "trigger",
+          "declaration": [
+            {
+              "text": "enum Trigger: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -10098,8 +11545,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Paging\\Page",
-          "shortName": "Page",
           "title": "Page",
+          "slug": "page",
+          "declaration": [
+            {
+              "text": "final readonly class Page",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -10121,6 +11574,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<T> $items",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10136,6 +11595,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $totalCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10151,6 +11616,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $isLast",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10173,8 +11644,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Site\\Presentation\\PublicApi\\SiteRecord",
-          "shortName": "SiteRecord",
           "title": "SiteRecord",
+          "slug": "site-record",
+          "declaration": [
+            {
+              "text": "final readonly class SiteRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -10196,6 +11673,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $id",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10211,6 +11694,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $name",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10226,6 +11715,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $url",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10241,6 +11736,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $adminUrl",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10256,6 +11757,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $isBlocked",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10271,6 +11778,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $isArchived",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10286,6 +11799,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $isSpam",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10301,6 +11820,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool $isDeleted",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10323,8 +11848,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\History",
-          "shortName": "History",
           "title": "History",
+          "slug": "history",
+          "declaration": [
+            {
+              "text": "final readonly class History",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -10782,8 +12313,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\RunRecord",
-          "shortName": "RunRecord",
           "title": "RunRecord",
+          "slug": "run-record",
+          "declaration": [
+            {
+              "text": "final readonly class RunRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -10805,6 +12342,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $id",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10820,6 +12363,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunKind",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunKind"
+                },
+                {
+                  "text": " $kind",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10835,6 +12392,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $networkId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10850,6 +12413,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $siteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10865,6 +12434,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $jobId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10880,6 +12455,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $undoneRunId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10895,6 +12476,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "EntryPoint",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Origin\\EntryPoint"
+                },
+                {
+                  "text": " $entryPoint",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10910,6 +12505,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Trigger",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Origin\\Trigger"
+                },
+                {
+                  "text": "|null $trigger",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10929,6 +12538,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $userId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10944,6 +12559,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string|null $userName",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10959,6 +12580,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunState",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunState"
+                },
+                {
+                  "text": " $state",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10974,6 +12609,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Conclusion",
+                  "class": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Kinds\\Conclusion"
+                },
+                {
+                  "text": "|null $conclusion",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -10993,6 +12642,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $changedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11008,6 +12663,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $failedCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11023,6 +12684,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int|null $refusalCount",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11038,6 +12705,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly bool|null $isComplete",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11053,6 +12726,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<",
+                  "class": null
+                },
+                {
+                  "text": "Refusal",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Refusal"
+                },
+                {
+                  "text": "> $refusals",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11076,6 +12763,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable $startTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11091,6 +12784,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly DateTimeImmutable|null $finishTime",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11105,8 +12804,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Presentation\\PublicApi\\OutcomeRecord",
-          "shortName": "OutcomeRecord",
           "title": "OutcomeRecord",
+          "slug": "outcome-record",
+          "declaration": [
+            {
+              "text": "final readonly class OutcomeRecord",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11128,6 +12833,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $runId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11143,6 +12854,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": " $migrationId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11158,6 +12883,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": "|null $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11177,6 +12916,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Result",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Result"
+                },
+                {
+                  "text": " $result",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11192,6 +12945,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $durationMilliseconds",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11207,6 +12966,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "|null $error",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11226,6 +12999,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly list<string> $messages",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11240,8 +13019,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunKind",
-          "shortName": "RunKind",
           "title": "RunKind",
+          "slug": "run-kind",
+          "declaration": [
+            {
+              "text": "enum RunKind: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -11297,8 +13082,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunState",
-          "shortName": "RunState",
           "title": "RunState",
+          "slug": "run-state",
+          "declaration": [
+            {
+              "text": "enum RunState: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -11351,6 +13142,7 @@
       "hooks": [
         {
           "name": "mihratsiia_migration_checks_site_automatically",
+          "slug": "mihratsiia-migration-checks-site-automatically",
           "kind": "filter",
           "description": "filters whether the core checks the site on its own, once its tables are made: as an administrator of the site opens a page of the admin, where the code registers something else than the last check kept, and once an hour by the event `mihratsiia_migration_check_site` of WP-Cron. a check applies nothing",
           "details": [],
@@ -11369,6 +13161,7 @@
         },
         {
           "name": "mihratsiia_migration_migrates_new_site",
+          "slug": "mihratsiia-migration-migrates-new-site",
           "kind": "filter",
           "description": "filters whether the migrations a new site lacks are applied as the site is created",
           "details": [],
@@ -11387,6 +13180,7 @@
         },
         {
           "name": "mihratsiia_migration_run_started",
+          "slug": "mihratsiia-migration-run-started",
           "kind": "action",
           "description": "a run of any kind began, recorded in the history, which tells by its id who asked for it and in what job. a check is no run; a rollback that finds no migrate run to undo and a repair of an empty ledger record none",
           "details": [],
@@ -11405,6 +13199,7 @@
         },
         {
           "name": "mihratsiia_migration_started",
+          "slug": "mihratsiia-migration-started",
           "kind": "action",
           "description": "a migration, or the undoing of one, began on its target, its row recorded running or rolling back",
           "details": [],
@@ -11423,6 +13218,7 @@
         },
         {
           "name": "mihratsiia_migration_logged",
+          "slug": "mihratsiia-migration-logged",
           "kind": "action",
           "description": "a line a migration logged while it ran on its target, up or down",
           "details": [],
@@ -11441,6 +13237,7 @@
         },
         {
           "name": "mihratsiia_migration_applied",
+          "slug": "mihratsiia-migration-applied",
           "kind": "action",
           "description": "a migration applied whole on its target, its row recorded applied",
           "details": [],
@@ -11459,6 +13256,7 @@
         },
         {
           "name": "mihratsiia_migration_skipped",
+          "slug": "mihratsiia-migration-skipped",
           "kind": "action",
           "description": "a `Conditional` migration that does not apply on its target now: the migrate run keeps the skip in its history and no row for the migration, so the next migrate run asks it again",
           "details": [],
@@ -11477,6 +13275,7 @@
         },
         {
           "name": "mihratsiia_migration_paused",
+          "slug": "mihratsiia-migration-paused",
           "kind": "action",
           "description": "a `Batched` migration the time limit stopped between its steps, its row recorded paused at its cursor; the next migrate run resumes it",
           "details": [],
@@ -11495,6 +13294,7 @@
         },
         {
           "name": "mihratsiia_migration_failed",
+          "slug": "mihratsiia-migration-failed",
           "kind": "action",
           "description": "a migration, or the undoing of one, threw on its target, its row recorded failed",
           "details": [],
@@ -11513,6 +13313,7 @@
         },
         {
           "name": "mihratsiia_migration_rolled_back",
+          "slug": "mihratsiia-migration-rolled-back",
           "kind": "action",
           "description": "a migration undone on its target, its row removed",
           "details": [],
@@ -11531,6 +13332,7 @@
         },
         {
           "name": "mihratsiia_migration_run_finished",
+          "slug": "mihratsiia-migration-run-finished",
           "kind": "action",
           "description": "a run of any kind went to its end, recorded finished in the history, whatever it refused and whichever migrations failed in it, as its report tells: `MigrateReport`, `RollBackReport`, `RepairReport`, `HandOverReport` or `ForgetReport` by the kind. a run that a failure of the tables or of a listener cut short publishes none",
           "details": [],
@@ -11551,8 +13353,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\RunStarted",
-          "shortName": "RunStarted",
           "title": "RunStarted",
+          "slug": "run-started",
+          "declaration": [
+            {
+              "text": "final readonly class RunStarted",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11574,6 +13382,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunId"
+                },
+                {
+                  "text": " $runId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11589,6 +13411,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunKind",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunKind"
+                },
+                {
+                  "text": " $kind",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11633,8 +13469,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\MigrationStarted",
-          "shortName": "MigrationStarted",
           "title": "MigrationStarted",
+          "slug": "migration-started",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationStarted",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11656,6 +13498,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": " $migrationId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11671,6 +13527,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11686,6 +13556,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Direction",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Direction"
+                },
+                {
+                  "text": " $direction",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11730,8 +13614,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\MigrationLogged",
-          "shortName": "MigrationLogged",
           "title": "MigrationLogged",
+          "slug": "migration-logged",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationLogged",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11753,6 +13643,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId"
+                },
+                {
+                  "text": " $migrationId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11768,6 +13672,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Target",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target"
+                },
+                {
+                  "text": " $target",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11783,6 +13701,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Direction",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Direction"
+                },
+                {
+                  "text": " $direction",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11798,6 +13730,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $message",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11842,8 +13780,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\MigrationApplied",
-          "shortName": "MigrationApplied",
           "title": "MigrationApplied",
+          "slug": "migration-applied",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationApplied",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11865,6 +13809,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Outcome",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Outcome"
+                },
+                {
+                  "text": " $outcome",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11909,8 +13867,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\MigrationSkipped",
-          "shortName": "MigrationSkipped",
           "title": "MigrationSkipped",
+          "slug": "migration-skipped",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationSkipped",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11932,6 +13896,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Outcome",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Outcome"
+                },
+                {
+                  "text": " $outcome",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -11976,8 +13954,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\MigrationPaused",
-          "shortName": "MigrationPaused",
           "title": "MigrationPaused",
+          "slug": "migration-paused",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationPaused",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -11999,6 +13983,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Outcome",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Outcome"
+                },
+                {
+                  "text": " $outcome",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12043,8 +14041,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\MigrationFailed",
-          "shortName": "MigrationFailed",
           "title": "MigrationFailed",
+          "slug": "migration-failed",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationFailed",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12066,6 +14070,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Outcome",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Outcome"
+                },
+                {
+                  "text": " $outcome",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12081,6 +14099,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Direction",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Direction"
+                },
+                {
+                  "text": " $direction",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12096,6 +14128,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly Throwable $exception",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12140,8 +14178,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\MigrationRolledBack",
-          "shortName": "MigrationRolledBack",
           "title": "MigrationRolledBack",
+          "slug": "migration-rolled-back",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationRolledBack",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12163,6 +14207,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Outcome",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Outcomes\\Outcome"
+                },
+                {
+                  "text": " $outcome",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12207,8 +14265,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Events\\RunFinished",
-          "shortName": "RunFinished",
           "title": "RunFinished",
+          "slug": "run-finished",
+          "declaration": [
+            {
+              "text": "final readonly class RunFinished",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12230,6 +14294,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunId"
+                },
+                {
+                  "text": " $runId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12245,6 +14323,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "RunKind",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunKind"
+                },
+                {
+                  "text": " $kind",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12260,6 +14352,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Report",
+                  "class": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\Reports\\Report"
+                },
+                {
+                  "text": " $report",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12304,8 +14410,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Direction",
-          "shortName": "Direction",
           "title": "Direction",
+          "slug": "direction",
+          "declaration": [
+            {
+              "text": "enum Direction: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -12354,8 +14466,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationId",
-          "shortName": "MigrationId",
           "title": "MigrationId",
+          "slug": "migration-id",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationId",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12377,6 +14495,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "ExtensionId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\ExtensionId"
+                },
+                {
+                  "text": " $extensionId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12392,6 +14524,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "MigrationName",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationName"
+                },
+                {
+                  "text": " $migrationName",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12475,8 +14621,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\MigrationName",
-          "shortName": "MigrationName",
           "title": "MigrationName",
+          "slug": "migration-name",
+          "declaration": [
+            {
+              "text": "final readonly class MigrationName",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12519,6 +14671,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $value",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12579,8 +14737,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Files\\MigrationCategory",
-          "shortName": "MigrationCategory",
           "title": "MigrationCategory",
+          "slug": "migration-category",
+          "declaration": [
+            {
+              "text": "enum MigrationCategory: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -12621,8 +14785,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Identity\\ExtensionId",
-          "shortName": "ExtensionId",
           "title": "ExtensionId",
+          "slug": "extension-id",
+          "declaration": [
+            {
+              "text": "final readonly class ExtensionId",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12660,6 +14830,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $value",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12720,8 +14896,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Owners\\Owner",
-          "shortName": "Owner",
           "title": "Owner",
+          "slug": "owner",
+          "declaration": [
+            {
+              "text": "final readonly class Owner",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12743,6 +14925,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "OwnerKind",
+                  "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Owners\\OwnerKind"
+                },
+                {
+                  "text": " $kind",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12758,6 +14954,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $location",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12818,8 +15020,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Owners\\OwnerKind",
-          "shortName": "OwnerKind",
           "title": "OwnerKind",
+          "slug": "owner-kind",
+          "declaration": [
+            {
+              "text": "enum OwnerKind: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -12865,8 +15073,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\Target",
-          "shortName": "Target",
           "title": "Target",
+          "slug": "target",
+          "declaration": [
+            {
+              "text": "final readonly class Target",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -12888,6 +15102,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "NetworkId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Sites\\NetworkId"
+                },
+                {
+                  "text": "|null $networkId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -12907,6 +15135,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "SiteId",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Sites\\SiteId"
+                },
+                {
+                  "text": "|null $siteId",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13142,8 +15384,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Targets\\TargetKind",
-          "shortName": "TargetKind",
           "title": "TargetKind",
+          "slug": "target-kind",
+          "declaration": [
+            {
+              "text": "enum TargetKind: string",
+              "class": null
+            }
+          ],
           "kind": "enum",
           "modifiers": [],
           "backingType": "string",
@@ -13189,8 +15437,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Sites\\NetworkId",
-          "shortName": "NetworkId",
           "title": "NetworkId",
+          "slug": "network-id",
+          "declaration": [
+            {
+              "text": "final readonly class NetworkId",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -13212,6 +15466,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $value",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13319,8 +15579,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Sites\\SiteId",
-          "shortName": "SiteId",
           "title": "SiteId",
+          "slug": "site-id",
+          "declaration": [
+            {
+              "text": "final readonly class SiteId",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -13342,6 +15608,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $value",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13449,8 +15721,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\RunId",
-          "shortName": "RunId",
           "title": "RunId",
+          "slug": "run-id",
+          "declaration": [
+            {
+              "text": "final readonly class RunId",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -13472,6 +15750,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly int $value",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13532,8 +15816,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Files\\Checksum",
-          "shortName": "Checksum",
           "title": "Checksum",
+          "slug": "checksum",
+          "declaration": [
+            {
+              "text": "final readonly class Checksum",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -13555,6 +15845,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $value",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13619,8 +15915,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason",
-          "shortName": "Reason",
           "title": "Reason",
+          "slug": "reason",
+          "declaration": [
+            {
+              "text": "final readonly class Reason",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final",
@@ -13648,6 +15950,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly string $code",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13663,6 +15971,12 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly array<string, string|int> $parameters",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13685,8 +15999,14 @@
       "classes": [
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained",
-          "shortName": "Explained",
           "title": "Explained",
+          "slug": "explained",
+          "declaration": [
+            {
+              "text": "interface Explained extends Throwable",
+              "class": null
+            }
+          ],
           "kind": "interface",
           "modifiers": [],
           "backingType": null,
@@ -13718,6 +16038,16 @@
               "hooks": [
                 "get"
               ],
+              "declaration": [
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason { get; }",
+                  "class": null
+                }
+              ],
               "isVirtual": true,
               "type": [
                 {
@@ -13732,8 +16062,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\InvalidExtensionException",
-          "shortName": "InvalidExtensionException",
           "title": "InvalidExtensionException",
+          "slug": "invalid-extension-exception",
+          "declaration": [
+            {
+              "text": "final class InvalidExtensionException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -13847,6 +16187,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13861,8 +16215,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Files\\InvalidMigrationFileException",
-          "shortName": "InvalidMigrationFileException",
           "title": "InvalidMigrationFileException",
+          "slug": "invalid-migration-file-exception",
+          "declaration": [
+            {
+              "text": "final class InvalidMigrationFileException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -13946,6 +16310,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -13960,8 +16338,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\DatabaseException",
-          "shortName": "DatabaseException",
           "title": "DatabaseException",
+          "slug": "database-exception",
+          "declaration": [
+            {
+              "text": "final class DatabaseException extends RuntimeException",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14006,8 +16390,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Events\\ListenerFailedException",
-          "shortName": "ListenerFailedException",
           "title": "ListenerFailedException",
+          "slug": "listener-failed-exception",
+          "declaration": [
+            {
+              "text": "final class ListenerFailedException extends RuntimeException",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14052,8 +16442,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Queries\\QueryFailedException",
-          "shortName": "QueryFailedException",
           "title": "QueryFailedException",
+          "slug": "query-failed-exception",
+          "declaration": [
+            {
+              "text": "final class QueryFailedException extends RuntimeException",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14098,8 +16494,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Lock\\LockHeldException",
-          "shortName": "LockHeldException",
           "title": "LockHeldException",
+          "slug": "lock-held-exception",
+          "declaration": [
+            {
+              "text": "final class LockHeldException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14163,6 +16569,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14177,8 +16597,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Lock\\LockUnavailableException",
-          "shortName": "LockUnavailableException",
           "title": "LockUnavailableException",
+          "slug": "lock-unavailable-exception",
+          "declaration": [
+            {
+              "text": "final class LockUnavailableException extends RuntimeException",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14223,8 +16649,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Sites\\SiteNotServedException",
-          "shortName": "SiteNotServedException",
           "title": "SiteNotServedException",
+          "slug": "site-not-served-exception",
+          "declaration": [
+            {
+              "text": "final class SiteNotServedException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14288,6 +16724,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14302,8 +16752,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Site\\Domain\\UnreachedException",
-          "shortName": "UnreachedException",
           "title": "UnreachedException",
+          "slug": "unreached-exception",
+          "declaration": [
+            {
+              "text": "final class UnreachedException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14412,6 +16872,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14426,8 +16900,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Kinds\\ParametersTooLargeException",
-          "shortName": "ParametersTooLargeException",
           "title": "ParametersTooLargeException",
+          "slug": "parameters-too-large-exception",
+          "declaration": [
+            {
+              "text": "final class ParametersTooLargeException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14486,6 +16970,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14500,8 +16998,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\NotFoundException",
-          "shortName": "NotFoundException",
           "title": "Domain\\NotFoundException",
+          "slug": "domain-not-found-exception",
+          "declaration": [
+            {
+              "text": "final class NotFoundException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14560,6 +17068,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14574,8 +17096,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Sites\\PerformedElsewhereException",
-          "shortName": "PerformedElsewhereException",
           "title": "PerformedElsewhereException",
+          "slug": "performed-elsewhere-exception",
+          "declaration": [
+            {
+              "text": "final class PerformedElsewhereException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14639,6 +17171,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14653,8 +17199,14 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Job\\Domain\\Deletion\\DeletionRefusedException",
-          "shortName": "DeletionRefusedException",
           "title": "DeletionRefusedException",
+          "slug": "deletion-refused-exception",
+          "declaration": [
+            {
+              "text": "final class DeletionRefusedException extends RuntimeException",
+              "class": null
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14707,6 +17259,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly non-empty-list<",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": "> $reasons",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {
@@ -14729,8 +17295,18 @@
         },
         {
           "name": "Polunich\\Mihratsiia\\Core\\Ledger\\Domain\\Runs\\NotFoundException",
-          "shortName": "NotFoundException",
           "title": "Runs\\NotFoundException",
+          "slug": "runs-not-found-exception",
+          "declaration": [
+            {
+              "text": "final class NotFoundException extends RuntimeException implements ",
+              "class": null
+            },
+            {
+              "text": "Explained",
+              "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Explained"
+            }
+          ],
           "kind": "class",
           "modifiers": [
             "final"
@@ -14789,6 +17365,20 @@
                 "readonly"
               ],
               "hooks": [],
+              "declaration": [
+                {
+                  "text": "readonly ",
+                  "class": null
+                },
+                {
+                  "text": "Reason",
+                  "class": "Polunich\\Mihratsiia\\Core\\Shared\\Domain\\Failures\\Reason"
+                },
+                {
+                  "text": " $reason",
+                  "class": null
+                }
+              ],
               "isVirtual": false,
               "type": [
                 {

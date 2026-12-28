@@ -24,7 +24,7 @@
         },
         {
           "name": "mihratsiia_migration_runs",
-          "description": "the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the screen, the REST API, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach",
+          "description": "the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach",
           "personalData": "the user id of whoever started the run, and the UUID of the application password that authenticated the request",
           "retention": "a run is removed with its job, which an operator deletes by hand; a job stays while a row of the ledger names a run of it, while a rollback of a job that stays undid a run of it, and while a run of it is the latest of the installation, whose id the next run follows"
         },
@@ -48,9 +48,9 @@
         },
         {
           "name": "mihratsiia_jobs",
-          "description": "the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the screen, the REST API, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, its state, why it stopped, and when it started and finished",
+          "description": "the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, its state, why it stopped, and when it started and finished",
           "personalData": "the user id of whoever started the job, and the UUID of the application password that authenticated the request",
-          "retention": "a job is removed with its sites, its runs and their outcomes as an operator deletes it, on the screen, through the REST API, with `wp mihratsiia job delete` or from the code of a plugin or a theme; no job is removed by itself"
+          "retention": "a job is removed with its sites, its runs and their outcomes as an operator deletes it through the REST API, with `wp mihratsiia job delete` or from the code of a plugin or a theme; no job is removed by itself"
         },
         {
           "name": "mihratsiia_job_sites",

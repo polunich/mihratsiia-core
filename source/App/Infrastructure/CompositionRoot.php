@@ -158,7 +158,7 @@ final class CompositionRoot
      * against the lowest version of the core its tables keep;
      * a release sets it to its own, in the form of `CoreVersion`
      */
-    public const string VERSION = '1.0.0-rc.1';
+    public const string VERSION = '1.0.0-rc.2';
 
     /**
      * the lowest wordpress the core runs on; the registration

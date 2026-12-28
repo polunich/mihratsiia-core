@@ -42,7 +42,7 @@ use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Localization\LanguagePref
  * or for none installed, as wordpress answers a request of its REST API.
  *
  * a locale is matched as the tag wordpress makes of it, `_` turned `-`
- * (`get_bloginfo('language')`), the one the screen asks for its user by;
+ * (`get_bloginfo('language')`);
  * the tag the response states is wordpress's own for the locale
  */
 final readonly class WordPressContentLanguage implements ContentLanguage

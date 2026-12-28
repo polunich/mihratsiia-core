@@ -105,7 +105,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "migration_name",
@@ -113,7 +115,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "target",
@@ -121,7 +125,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "state",
@@ -140,7 +146,20 @@
                     "missing"
                   ],
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "pending",
+                    "running",
+                    "paused",
+                    "applied",
+                    "rolling back",
+                    "failed",
+                    "deleted",
+                    "baseline",
+                    "outdated",
+                    "missing"
+                  ]
                 },
                 {
                   "name": "is_outstanding",
@@ -151,7 +170,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "checksum",
@@ -163,7 +187,13 @@
                     ""
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "matching",
+                    "mismatched",
+                    "\"\""
+                  ]
                 },
                 {
                   "name": "run_id",
@@ -171,7 +201,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "start_time",
@@ -179,7 +211,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "finish_time",
@@ -187,7 +221,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "duration_milliseconds",
@@ -195,7 +231,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "error",
@@ -203,7 +241,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "validation_error",
@@ -211,7 +251,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "registering_site_id",
@@ -219,7 +261,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 }
               ]
             }
@@ -581,7 +625,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "blocked_site_count",
@@ -589,7 +635,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "never_checked_site_count",
@@ -597,7 +645,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "stale_site_count",
@@ -605,7 +655,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "outstanding_site_count",
@@ -613,7 +665,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "failed_site_count",
@@ -621,7 +675,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "invalid_site_count",
@@ -629,7 +685,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "refused_site_count",
@@ -637,7 +695,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "unreached_site_count",
@@ -645,7 +705,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "oldest_check_time",
@@ -653,7 +715,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "network_outstanding_count",
@@ -661,7 +725,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "network_failed_count",
@@ -669,7 +735,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "network_invalid_count",
@@ -677,7 +745,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "network_refusal_count",
@@ -685,7 +755,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     }
                   ]
                 }
@@ -763,7 +835,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "outstanding_count",
@@ -771,7 +845,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "failed_count",
@@ -779,7 +855,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "invalid_count",
@@ -787,7 +865,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "refusal_count",
@@ -795,7 +875,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     }
                   ]
                 }
@@ -904,7 +986,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "kind",
@@ -918,7 +1002,15 @@
                         "forget"
                       ],
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "migrate",
+                        "repair",
+                        "rollback",
+                        "hand-over",
+                        "forget"
+                      ]
                     },
                     {
                       "name": "network_id",
@@ -926,7 +1018,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "site_id",
@@ -934,7 +1028,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "url",
@@ -942,7 +1038,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "job_id",
@@ -950,7 +1048,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "undone_run_id",
@@ -958,7 +1058,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "entry_point",
@@ -972,7 +1074,15 @@
                         "automatic"
                       ],
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "admin",
+                        "application",
+                        "cli",
+                        "php",
+                        "automatic"
+                      ]
                     },
                     {
                       "name": "trigger",
@@ -982,7 +1092,11 @@
                         "new site"
                       ],
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "new site"
+                      ]
                     },
                     {
                       "name": "user_id",
@@ -990,7 +1104,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "user_name",
@@ -998,7 +1114,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "state",
@@ -1010,7 +1128,13 @@
                         "abandoned"
                       ],
                       "isNullable": false,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "running",
+                        "finished",
+                        "abandoned"
+                      ]
                     },
                     {
                       "name": "conclusion",
@@ -1022,7 +1146,13 @@
                         "error"
                       ],
                       "isNullable": true,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "success",
+                        "warning",
+                        "error"
+                      ]
                     },
                     {
                       "name": "changed_count",
@@ -1030,7 +1160,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "failed_count",
@@ -1038,7 +1170,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "refusal_count",
@@ -1046,7 +1180,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "is_complete",
@@ -1057,7 +1193,12 @@
                         "no"
                       ],
                       "isNullable": true,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "yes",
+                        "no"
+                      ]
                     },
                     {
                       "name": "refusals",
@@ -1065,7 +1206,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "start_time",
@@ -1073,7 +1216,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "finish_time",
@@ -1081,7 +1226,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     }
                   ]
                 }
@@ -1148,7 +1295,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "kind",
@@ -1162,7 +1311,15 @@
                         "forget"
                       ],
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "migrate",
+                        "repair",
+                        "rollback",
+                        "hand-over",
+                        "forget"
+                      ]
                     },
                     {
                       "name": "network_id",
@@ -1170,7 +1327,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "site_id",
@@ -1178,7 +1337,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "url",
@@ -1186,7 +1347,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "job_id",
@@ -1194,7 +1357,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "undone_run_id",
@@ -1202,7 +1367,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "entry_point",
@@ -1216,7 +1383,15 @@
                         "automatic"
                       ],
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "admin",
+                        "application",
+                        "cli",
+                        "php",
+                        "automatic"
+                      ]
                     },
                     {
                       "name": "trigger",
@@ -1226,7 +1401,11 @@
                         "new site"
                       ],
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "new site"
+                      ]
                     },
                     {
                       "name": "user_id",
@@ -1234,7 +1413,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "user_name",
@@ -1242,7 +1423,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "state",
@@ -1254,7 +1437,13 @@
                         "abandoned"
                       ],
                       "isNullable": false,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "running",
+                        "finished",
+                        "abandoned"
+                      ]
                     },
                     {
                       "name": "conclusion",
@@ -1266,7 +1455,13 @@
                         "error"
                       ],
                       "isNullable": true,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "success",
+                        "warning",
+                        "error"
+                      ]
                     },
                     {
                       "name": "changed_count",
@@ -1274,7 +1469,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "failed_count",
@@ -1282,7 +1479,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "refusal_count",
@@ -1290,7 +1489,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "is_complete",
@@ -1301,7 +1502,12 @@
                         "no"
                       ],
                       "isNullable": true,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "yes",
+                        "no"
+                      ]
                     },
                     {
                       "name": "refusals",
@@ -1309,7 +1515,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "start_time",
@@ -1317,7 +1525,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "finish_time",
@@ -1325,7 +1535,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     }
                   ]
                 }
@@ -1419,7 +1631,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "migration_name",
@@ -1427,7 +1641,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "target",
@@ -1435,7 +1651,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "result",
@@ -1452,7 +1670,18 @@
                         "forgotten"
                       ],
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "applied",
+                        "skipped",
+                        "paused",
+                        "failed",
+                        "rolled back",
+                        "realigned",
+                        "deleted",
+                        "forgotten"
+                      ]
                     },
                     {
                       "name": "duration_milliseconds",
@@ -1460,7 +1689,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "error",
@@ -1468,7 +1699,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "messages",
@@ -1476,7 +1709,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     }
                   ]
                 }
@@ -1504,7 +1739,7 @@
       "name": "job",
       "description": "reads, performs, stops and deletes the jobs of the core",
       "details": [
-        "a job is the work an operator or the code of a plugin or a theme asked of the sites, of a kind a module of the core does. the history keeps every job until it is deleted, with the sites it reached and what each module keeps of it, as the REST API and the screen of the jobs show them",
+        "a job is the work an operator or the code of a plugin or a theme asked of the sites, of a kind a module of the core does. the history keeps every job until it is deleted, with the sites it reached and what each module keeps of it, as the REST API shows them",
         "a command that starts a job performs it to its end in its own process, and `perform` does so with a job left running. no command takes one step of a job or starts one without performing it: no time limit cuts a process of WP-CLI short, as it does a web request, for which the REST API and the code API take a job a step at a time"
       ],
       "subcommands": [
@@ -1575,7 +1810,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "network_id",
@@ -1583,7 +1820,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "parameters",
@@ -1591,7 +1830,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "site_filter",
@@ -1599,7 +1840,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "state",
@@ -1612,7 +1855,14 @@
                     "abandoned"
                   ],
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "running",
+                    "completed",
+                    "stopped",
+                    "abandoned"
+                  ]
                 },
                 {
                   "name": "conclusion",
@@ -1624,7 +1874,13 @@
                     "error"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "success",
+                    "warning",
+                    "error"
+                  ]
                 },
                 {
                   "name": "concurrency",
@@ -1632,7 +1888,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "site_count",
@@ -1640,7 +1898,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "finished_count",
@@ -1648,7 +1908,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "completed_count",
@@ -1656,7 +1918,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "unreached_count",
@@ -1664,7 +1928,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "incomplete_count",
@@ -1672,7 +1938,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "entry_point",
@@ -1686,7 +1954,15 @@
                     "automatic"
                   ],
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "admin",
+                    "application",
+                    "cli",
+                    "php",
+                    "automatic"
+                  ]
                 },
                 {
                   "name": "trigger",
@@ -1696,7 +1972,11 @@
                     "new site"
                   ],
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": [
+                    "new site"
+                  ]
                 },
                 {
                   "name": "user_id",
@@ -1704,7 +1984,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "user_name",
@@ -1712,7 +1994,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "stop_cause",
@@ -1725,7 +2009,14 @@
                     "network gone"
                   ],
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": [
+                    "operator",
+                    "lock held",
+                    "failure",
+                    "network gone"
+                  ]
                 },
                 {
                   "name": "stop_reason",
@@ -1733,7 +2024,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "start_time",
@@ -1741,7 +2034,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "activity_time",
@@ -1749,7 +2044,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "finish_time",
@@ -1757,7 +2054,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "changed_count",
@@ -1765,7 +2064,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "failed_count",
@@ -1773,7 +2074,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "refusal_count",
@@ -1781,7 +2084,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 }
               ]
             }
@@ -1848,7 +2153,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "network_id",
@@ -1856,7 +2163,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "parameters",
@@ -1864,7 +2173,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "site_filter",
@@ -1872,7 +2183,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "state",
@@ -1885,7 +2198,14 @@
                     "abandoned"
                   ],
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "running",
+                    "completed",
+                    "stopped",
+                    "abandoned"
+                  ]
                 },
                 {
                   "name": "conclusion",
@@ -1897,7 +2217,13 @@
                     "error"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "success",
+                    "warning",
+                    "error"
+                  ]
                 },
                 {
                   "name": "concurrency",
@@ -1905,7 +2231,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "site_count",
@@ -1913,7 +2241,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "finished_count",
@@ -1921,7 +2251,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "completed_count",
@@ -1929,7 +2261,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "unreached_count",
@@ -1937,7 +2271,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "incomplete_count",
@@ -1945,7 +2281,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "entry_point",
@@ -1959,7 +2297,15 @@
                     "automatic"
                   ],
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "admin",
+                    "application",
+                    "cli",
+                    "php",
+                    "automatic"
+                  ]
                 },
                 {
                   "name": "trigger",
@@ -1969,7 +2315,11 @@
                     "new site"
                   ],
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": [
+                    "new site"
+                  ]
                 },
                 {
                   "name": "user_id",
@@ -1977,7 +2327,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "user_name",
@@ -1985,7 +2337,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "stop_cause",
@@ -1998,7 +2352,14 @@
                     "network gone"
                   ],
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": [
+                    "operator",
+                    "lock held",
+                    "failure",
+                    "network gone"
+                  ]
                 },
                 {
                   "name": "stop_reason",
@@ -2006,7 +2367,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "start_time",
@@ -2014,7 +2377,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "activity_time",
@@ -2022,7 +2387,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "finish_time",
@@ -2030,7 +2397,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "changed_count",
@@ -2038,7 +2407,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "failed_count",
@@ -2046,7 +2417,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "refusal_count",
@@ -2054,7 +2427,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 }
               ]
             }
@@ -2255,7 +2630,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "url",
@@ -2263,7 +2640,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "state",
@@ -2277,7 +2656,15 @@
                         "failed"
                       ],
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "running",
+                        "completed",
+                        "incomplete",
+                        "unreached",
+                        "failed"
+                      ]
                     },
                     {
                       "name": "conclusion",
@@ -2289,7 +2676,13 @@
                         "error"
                       ],
                       "isNullable": true,
-                      "isExhaustive": true
+                      "isExhaustive": true,
+                      "writtenType": "string|null",
+                      "writtenValues": [
+                        "success",
+                        "warning",
+                        "error"
+                      ]
                     },
                     {
                       "name": "call_count",
@@ -2297,7 +2690,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
                     },
                     {
                       "name": "reason",
@@ -2305,7 +2700,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "start_time",
@@ -2313,7 +2710,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": false,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
                     },
                     {
                       "name": "finish_time",
@@ -2321,7 +2720,9 @@
                       "type": "string",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "changed_count",
@@ -2329,7 +2730,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "failed_count",
@@ -2337,7 +2740,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     },
                     {
                       "name": "refusal_count",
@@ -2345,7 +2750,9 @@
                       "type": "int",
                       "values": null,
                       "isNullable": true,
-                      "isExhaustive": false
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
+                      "writtenValues": null
                     }
                   ]
                 }
@@ -2373,7 +2780,7 @@
       "name": "site",
       "description": "reads the sites of the network",
       "details": [
-        "each site comes with what the modules of the core keep of it, as the sites list of the REST API and the screen of the sites show it"
+        "each site comes with what the modules of the core keep of it, as the sites list of the REST API shows it"
       ],
       "subcommands": [
         {
@@ -2444,7 +2851,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "name",
@@ -2452,7 +2861,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "url",
@@ -2460,7 +2871,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "admin_url",
@@ -2468,7 +2881,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "is_blocked",
@@ -2479,7 +2894,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "is_archived",
@@ -2490,7 +2910,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "is_spam",
@@ -2501,7 +2926,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "is_deleted",
@@ -2512,7 +2942,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "outstanding_count",
@@ -2520,7 +2955,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "failed_count",
@@ -2528,7 +2965,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "invalid_count",
@@ -2536,7 +2975,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "refusal_count",
@@ -2544,7 +2985,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "check_time",
@@ -2552,7 +2995,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "error",
@@ -2560,7 +3005,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "is_stale",
@@ -2571,7 +3018,12 @@
                     "no"
                   ],
                   "isNullable": true,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string|null",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 }
               ]
             }
@@ -2639,7 +3091,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int",
+                  "writtenValues": null
                 },
                 {
                   "name": "name",
@@ -2647,7 +3101,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "url",
@@ -2655,7 +3111,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "admin_url",
@@ -2663,7 +3121,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "is_blocked",
@@ -2674,7 +3134,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "is_archived",
@@ -2685,7 +3150,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "is_spam",
@@ -2696,7 +3166,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "is_deleted",
@@ -2707,7 +3182,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 },
                 {
                   "name": "outstanding_count",
@@ -2715,7 +3195,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "failed_count",
@@ -2723,7 +3205,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "invalid_count",
@@ -2731,7 +3215,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "refusal_count",
@@ -2739,7 +3225,9 @@
                   "type": "int",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "int|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "check_time",
@@ -2747,7 +3235,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "error",
@@ -2755,7 +3245,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": true,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string|null",
+                  "writtenValues": null
                 },
                 {
                   "name": "is_stale",
@@ -2766,7 +3258,12 @@
                     "no"
                   ],
                   "isNullable": true,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string|null",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 }
               ]
             }
@@ -2854,7 +3351,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "standing",
@@ -2869,7 +3368,16 @@
                     "registered late"
                   ],
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "selected",
+                    "prefixed",
+                    "needs a newer php",
+                    "needs a newer wordpress",
+                    "superseded",
+                    "registered late"
+                  ]
                 },
                 {
                   "name": "directory",
@@ -2877,7 +3385,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "namespace",
@@ -2885,7 +3395,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "required_php_version",
@@ -2893,7 +3405,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "required_wordpress_version",
@@ -2901,7 +3415,9 @@
                   "type": "string",
                   "values": null,
                   "isNullable": false,
-                  "isExhaustive": false
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
                 },
                 {
                   "name": "can_use_tables",
@@ -2912,7 +3428,12 @@
                     "no"
                   ],
                   "isNullable": false,
-                  "isExhaustive": true
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
                 }
               ]
             }
@@ -2977,5 +3498,12 @@
         "wp mihratsiia uninstall --extension=gallery,bookmarks --yes"
       ]
     }
-  ]
+  ],
+  "globalParameters": {
+    "description": "every command also takes the global parameters of WP-CLI; `--url=<url>` names the site the process of a command works for",
+    "handbook": {
+      "title": "the global parameters in the handbook of WP-CLI",
+      "url": "https://make.wordpress.org/cli/handbook/references/config/#global-parameters"
+    }
+  }
 }

@@ -26,7 +26,7 @@
       "name": "not-promised",
       "title": "what is not promised",
       "text": [
-        "code the references do not list, and whatever is marked `@internal`; the tables of the core and their columns; and the words of messages and of the output of WP-CLI outside its fields."
+        "code the references do not list, and whatever is marked `@internal`; the tables of the core and their columns; the words of messages and of the output of WP-CLI outside its fields; and the form of the JSON files that hold the pages of this documentation as data."
       ],
       "listings": []
     },

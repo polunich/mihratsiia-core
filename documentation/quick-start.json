@@ -4,7 +4,7 @@
       "title": "require the core",
       "text": [
         "a plugin that brings migrations requires the core through Composer, as a library: `composer require polunich/mihratsiia-core` in its directory names it in `composer.json` and installs it in `vendor/`, which the plugin ships with its code.",
-        "each plugin and theme that brings migrations bundles a copy of the core, and the site runs the newest copy that any of them bundles and that it can run. the header of the main file names no other plugin: the core needs none, and the plugin Mihratsiia adds a screen over the migrations of them all."
+        "each plugin and theme that brings migrations bundles a copy of the core, and the site runs the newest copy that any of them bundles and that it can run. the header of the main file names no other plugin: the core needs none."
       ],
       "files": [
         {
@@ -107,7 +107,7 @@
     {
       "title": "apply it",
       "text": [
-        "`status` shows the migration as pending on the site, and `migrate` applies whatever is outstanding. an administrator does the same from the screen of the plugin Mihratsiia, on the page of the site."
+        "`status` shows the migration as pending on the site, and `migrate` applies whatever is outstanding. where there is no WP-CLI, the REST API and the public API do the same."
       ],
       "files": [],
       "commands": [

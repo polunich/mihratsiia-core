@@ -1,0 +1,99 @@
+# stored data
+
+## tables
+
+the Mihratsiia core keeps its data in the tables below, in the database of WordPress: one set for the installation, which serves every site of every network. each name starts with the prefix of the installation, `$wpdb->base_prefix`, as in `wp_mihratsiia_jobs`, and every plugin and theme that bundles the core shares them.
+
+the core creates the tables as it first writes, not as a plugin that bundles it is activated, and drops them all as it is uninstalled: as a plugin that bundles it is deleted, where `wp-config.php` defines `MIHRATSIIA_ALLOW_UNINSTALL` as `true`, or by `wp mihratsiia uninstall`. neither drops them while a plugin, must-use plugin or theme whose migrations the ledger keeps stays installed, since its code would apply them again.
+
+of a person, the core itself writes the user id and the UUID of the application password that authenticated a request: in the jobs and the runs they started, and in the key of a call between the sites while it lasts. a personal data export of WordPress lists those jobs and runs; an erasure, and the deletion of the account, remove the user id and the UUID from them and keep them as no one's. an export and an erasure cover those of the network they are asked on, and the deletion of an account, which every network shares, those of them all.
+
+the columns of the tables are not promised: a version may change them, as the page compatibility says.
+
+### `mihratsiia_migration_ledger`
+
+the ledger: for each migration on the installation, on each network or on each site, its state, the checksum of its file, the run that last changed it, when it ran and for how long, the error that last failed it, and the cursor of a migration in steps between its steps
+
+- personal data: none of its own: the error and the cursor are what the code of the migration wrote
+- how long it is kept: an entry is removed as its migration is rolled back, as its site is deleted, as a repair finds its site or its network gone, and as its extension is forgotten (`wp mihratsiia migration forget`)
+
+### `mihratsiia_migration_owners`
+
+the plugin, must-use plugin or theme each extension belongs to, and where its code is
+
+- personal data: none
+- how long it is kept: a row is removed as the last network with entries of its id forgets it, or as its plugin does while it is deleted
+
+### `mihratsiia_migration_runs`
+
+the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach
+
+- personal data: the user id of whoever started the run, and the UUID of the application password that authenticated the request
+- how long it is kept: a run is removed with its job, which an operator deletes by hand; a job stays while a row of the ledger names a run of it, while a rollback of a job that stays undid a run of it, and while a run of it is the latest of the installation, whose id the next run follows
+
+### `mihratsiia_migration_outcomes`
+
+what each migration did in a run: applied, skipped, failed, rolled back and the rest, for how long, the error that failed it and the lines it logged
+
+- personal data: none of its own: the error and the lines are what the code of the migration wrote
+- how long it is kept: an outcome is removed with its run
+
+### `mihratsiia_migration_status_summaries`
+
+for each site, what its last check found: how many migrations are outstanding, failed, invalid or refused, and when; why no process of the site could be asked, where none could since; how many checks of the site began and the number of the one kept, so of two checks at once the later stays; and when WordPress last stored other plugins or another theme for the site and when the process of the check kept began, so a check made of the code before that change is told stale
+
+- personal data: none
+- how long it is kept: a check replaces what the row of its site holds of the one before, unless one that began later is kept; a row is removed as its site is deleted
+
+### `mihratsiia_migration_registrations`
+
+for each site and extension, what the code of the site registered at its last check: the plugin, must-use plugin or theme the extension belongs to and how it is activated, its directories of migrations, the extensions it runs after, the baseline it declares while none of its migrations has an entry, and a fingerprint of what the check read of it
+
+- personal data: none of its own: the failure of a baseline is what the code of the extension threw
+- how long it is kept: a check replaces the rows of its site; they are removed as the site is deleted
+
+### `mihratsiia_jobs`
+
+the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, its state, why it stopped, and when it started and finished
+
+- personal data: the user id of whoever started the job, and the UUID of the application password that authenticated the request
+- how long it is kept: a job is removed with its sites, its runs and their outcomes as an operator deletes it through the REST API, with `wp mihratsiia job delete` or from the code of a plugin or a theme; no job is removed by itself
+
+### `mihratsiia_job_sites`
+
+each site of a job: its state, what it ended in, how many calls it took, when it started, when its last call began and ended, when it finished, and why it failed where it did
+
+- personal data: none
+- how long it is kept: a row is removed with its job
+
+### `mihratsiia_loopback_keys`
+
+one-time keys by which the core calls its own sites over HTTP, each kept as its SHA-256 hash: each lets one call through for 60 seconds, and holds that call
+
+- personal data: a call of a run names who started the run: the user id and the UUID of the application password
+- how long it is kept: a key is removed as its call arrives, or as the process that issued it ends; one that process left behind is removed by a later call, once its time passed
+
+### `mihratsiia_schema_versions`
+
+the version of the tables of each module of the core, and the lowest version of the core that may use them
+
+- personal data: none
+- how long it is kept: a row is kept as long as the tables of its module
+
+## what migrations write
+
+some columns hold what the code of a migration writes, which the core does not read: the cursor a migration in steps returns, in its entry of the ledger until it is applied; the error a migration throws, with its message, its file and its line, or the query of it that failed, with the error the database gave, in its entry of the ledger until its next attempt and in the outcome of its run; and the lines it logs (`Context::log()`), in the outcome of its run.
+
+no user owns that text, so a personal data export does not list it and an erasure does not remove it: it is kept as long as the entry or the run. a migration that handles personal data keeps it out of its cursor, its errors and its lines; a query that failed is kept as it was sent, with the values it writes.
+
+## the error log
+
+the core writes to the error log of PHP the failure behind an answer of the REST API with a status of 500 or above, and what fails where no caller is told: removing the rows of a deleted site, anonymizing the jobs or the runs of a deleted user, the migrate run of a new site, the automatic check of a site, marking a check stale as the plugins or the theme change, a call between the sites, a check of Site Health, releasing a lock and undoing a failed write; and, as a plugin that bundles the core is deleted, that `MIHRATSIIA_ALLOW_UNINSTALL` is defined as anything but `true`.
+
+a line names by its id the site or the user it is about, where it is about one, and holds the exception of a failure: its class, its message, its file and line, and the stack of calls. where the setting of PHP `zend.exception_ignore_args` is off, as in the development settings of PHP and where no `php.ini` sets it, the stack holds the arguments of each call, which may be personal data.
+
+the core neither rotates nor removes the log. where it goes is the setting of PHP `error_log`, which WordPress points at `debug.log` in the content directory, `WP_CONTENT_DIR`, where `WP_DEBUG` is on and `WP_DEBUG_LOG` is `true`, or at the path `WP_DEBUG_LOG` holds; who may read it and how long it is kept are settings of the server.
+
+## nothing else
+
+the core keeps no option, transient, metadata, entry of the object cache, file or cookie of its own: what it stores is in its tables and in the error log, but for one event among those WordPress keeps for WP-Cron on each site, `mihratsiia_migration_check_site`, by which the site checks itself once an hour. the event is single, and the core schedules the next as it fires: once no plugin or theme of the site bundles the core, WordPress removes the last one as it fires. the filter `mihratsiia_migration_checks_site_automatically` returning false keeps it from being scheduled.

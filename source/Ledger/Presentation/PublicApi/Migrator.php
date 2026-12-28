@@ -94,7 +94,7 @@ use Polunich\Mihratsiia\Core\Site\Domain\UnreachedException;
 
 /**
  * the runs on the migrations of the extensions, for code outside the core.
- * each run is a job, so the history and the screen show it as asked from PHP
+ * each run is a job, so the history shows it as asked from PHP
  * by the current user; reading the status records nothing.
  *
  * - `check()`, `migrate()`, `repair()`, `rollBack()`, `handOver()`

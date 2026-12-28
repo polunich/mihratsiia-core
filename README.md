@@ -12,7 +12,7 @@ on the web it reaches each other site of the network by a request to the address
 
 a plugin that brings migrations requires the core through Composer, as a library: `composer require polunich/mihratsiia-core` in its directory names it in `composer.json` and installs it in `vendor/`, which the plugin ships with its code.
 
-each plugin and theme that brings migrations bundles a copy of the core, and the site runs the newest copy that any of them bundles and that it can run. the header of the main file names no other plugin: the core needs none, and the plugin Mihratsiia adds a screen over the migrations of them all.
+each plugin and theme that brings migrations bundles a copy of the core, and the site runs the newest copy that any of them bundles and that it can run. the header of the main file names no other plugin: the core needs none.
 
 `gallery/composer.json`:
 
@@ -103,7 +103,7 @@ return new class implements Migration {
 
 ## apply it
 
-`status` shows the migration as pending on the site, and `migrate` applies whatever is outstanding. an administrator does the same from the screen of the plugin Mihratsiia, on the page of the site.
+`status` shows the migration as pending on the site, and `migrate` applies whatever is outstanding. where there is no WP-CLI, the REST API and the public API do the same.
 
 ```sh
 wp mihratsiia migration status
@@ -165,22 +165,24 @@ wp mihratsiia migration run list
 
 ## documentation
 
-the package holds its documentation in `documentation/`, which the screen of the plugin Mihratsiia shows:
+the package holds its documentation in `documentation/`:
 
-- [quick-start.json](documentation/quick-start.json): the quick start above
-- [examples.json](documentation/examples.json): examples of what migrations do
-- [public-api.json](documentation/public-api.json): the reference of the public API
-- [wp-cli.json](documentation/wp-cli.json): the reference of the commands of WP-CLI
+- [quick-start.md](documentation/quick-start.md): the quick start above
+- [examples.md](documentation/examples.md): examples of what migrations do
+- [public-api.md](documentation/public-api.md): the reference of the public API
+- [wp-cli.md](documentation/wp-cli.md): the reference of the commands of WP-CLI
 - [openapi.json](documentation/openapi.json): the reference of the REST API, in OpenAPI
-- [compatibility.json](documentation/compatibility.json): what each version may change
-- [stored-data.json](documentation/stored-data.json): what the core stores, where, and for how long
-- [glossary.json](documentation/glossary.json): the terms of the public names
+- [compatibility.md](documentation/compatibility.md): what each version may change
+- [stored-data.md](documentation/stored-data.md): what the core stores, where, and for how long
+- [glossary.md](documentation/glossary.md): the terms of the public names
+
+beside each of these pages the `.json` file of the same name holds the whole document as data.
 
 ## versions
 
 the Mihratsiia core follows Semantic Versioning 2.0.0 from version 1.0.0: a patch version fixes what does not work as promised and changes nothing else, a minor version adds to what is promised and marks what it deprecates, and only a major version breaks what is promised.
 
-[documentation/compatibility.json](documentation/compatibility.json) says what is promised and what is not.
+[documentation/compatibility.md](documentation/compatibility.md) says what is promised and what is not.
 
 ## license
 

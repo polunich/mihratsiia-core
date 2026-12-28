@@ -131,7 +131,7 @@
         },
         {
           "word": "entry point",
-          "meaning": "where work was asked from, as the screen of the administrator, WP-CLI or the code of a plugin."
+          "meaning": "where work was asked from, as a signed-in session of a browser, WP-CLI or the code of a plugin."
         },
         {
           "word": "trigger",

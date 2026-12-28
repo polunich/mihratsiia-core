@@ -43,13 +43,13 @@ namespace Polunich\Mihratsiia\Core;
  * which the repository of the core keeps in step with the code,
  * as it does the names of the functions and of the two files
  */
-if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
+if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_2')) {
     /**
      * adds this copy to the copies of the core and hooks the decision,
      * once in a process:
      * a second copy of this version shares these functions and adds nothing
      */
-    function register_1_0_0_rc_1(): void
+    function register_1_0_0_rc_2(): void
     {
         static $isRegistered = false;
 
@@ -61,13 +61,13 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
 
         // hooked by its name, not as a closure of it,
         // so code outside the core takes it off the filter by that name
-        hook_1_0_0_rc_1(
+        hook_1_0_0_rc_2(
             'mihratsiia_core_copies',
-            __NAMESPACE__ . '\with_this_copy_1_0_0_rc_1',
+            __NAMESPACE__ . '\with_this_copy_1_0_0_rc_2',
         );
 
         // a prefixed copy is seen and refused, and never selects
-        if (__NAMESPACE__ !== unprefixed_namespace_1_0_0_rc_1()) {
+        if (__NAMESPACE__ !== unprefixed_namespace_1_0_0_rc_2()) {
             return;
         }
 
@@ -77,14 +77,14 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
             function_exists('did_action')
             && did_action('after_setup_theme') > 0
         ) {
-            decide_1_0_0_rc_1();
+            decide_1_0_0_rc_2();
 
             return;
         }
 
-        hook_1_0_0_rc_1(
+        hook_1_0_0_rc_2(
             'after_setup_theme',
-            __NAMESPACE__ . '\decide_1_0_0_rc_1',
+            __NAMESPACE__ . '\decide_1_0_0_rc_2',
             PHP_INT_MIN,
         );
     }
@@ -92,7 +92,7 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
     /**
      * adds a callback to a filter, also before wordpress has loaded
      */
-    function hook_1_0_0_rc_1(
+    function hook_1_0_0_rc_2(
         string $name,
         callable $callback,
         int $priority = 10,
@@ -129,18 +129,18 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      *
      * @return array<mixed>
      */
-    function with_this_copy_1_0_0_rc_1(array $copies): array
+    function with_this_copy_1_0_0_rc_2(array $copies): array
     {
         return [
             ...$copies,
             [
-                'version'                  => '1.0.0-rc.1',
+                'version'                  => '1.0.0-rc.2',
                 'namespace'                => __NAMESPACE__,
                 'directory'                => __DIR__,
                 'requiredPhpVersion'       => '8.4',
                 'requiredWordPressVersion' => '6.8',
-                'select'                   => select_1_0_0_rc_1(...),
-                'init'                     => boot_1_0_0_rc_1(...),
+                'select'                   => select_1_0_0_rc_2(...),
+                'init'                     => boot_1_0_0_rc_2(...),
             ],
         ];
     }
@@ -150,7 +150,7 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      * strauss rewrites every string literal of it in a prefixed copy
      * and leaves these parts as they are
      */
-    function unprefixed_namespace_1_0_0_rc_1(): string
+    function unprefixed_namespace_1_0_0_rc_2(): string
     {
         return implode('\\', ['Polunich', 'Mihratsiia', 'Core']);
     }
@@ -159,7 +159,7 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      * the first decider to run, while no copy has booted,
      * hands every copy to the newest copy no tool rewrote
      */
-    function decide_1_0_0_rc_1(): void
+    function decide_1_0_0_rc_2(): void
     {
         if (did_action('mihratsiia_core_loaded') > 0) {
             return;
@@ -170,9 +170,9 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
 
         foreach (is_array($copies) ? $copies : [] as $copy) {
             if (
-                is_unprefixed_copy_1_0_0_rc_1($copy)
+                is_unprefixed_copy_1_0_0_rc_2($copy)
                 && is_callable($copy['select'] ?? null)
-                && is_newer_1_0_0_rc_1($copy, $newest)
+                && is_newer_1_0_0_rc_2($copy, $newest)
             ) {
                 $newest = $copy;
             }
@@ -189,16 +189,16 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      *
      * @param array<mixed> $copies
      */
-    function select_1_0_0_rc_1(array $copies): void
+    function select_1_0_0_rc_2(array $copies): void
     {
         $chosen = null;
 
         foreach ($copies as $copy) {
             if (
-                is_unprefixed_copy_1_0_0_rc_1($copy)
+                is_unprefixed_copy_1_0_0_rc_2($copy)
                 && is_callable($copy['init'] ?? null)
-                && runs_here_1_0_0_rc_1($copy)
-                && is_newer_1_0_0_rc_1($copy, $chosen)
+                && runs_here_1_0_0_rc_2($copy)
+                && is_newer_1_0_0_rc_2($copy, $chosen)
             ) {
                 $chosen = $copy;
             }
@@ -219,10 +219,10 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      *     ...
      * } $copy
      */
-    function is_unprefixed_copy_1_0_0_rc_1(mixed $copy): bool
+    function is_unprefixed_copy_1_0_0_rc_2(mixed $copy): bool
     {
         return is_array($copy)
-            && unprefixed_namespace_1_0_0_rc_1() === ($copy['namespace'] ?? null)
+            && unprefixed_namespace_1_0_0_rc_2() === ($copy['namespace'] ?? null)
             && is_string($copy['version'] ?? null);
     }
 
@@ -232,7 +232,7 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      * @param array{version: string} $copy
      * @param array{version: string}|null $chosen
      */
-    function is_newer_1_0_0_rc_1(array $copy, ?array $chosen): bool
+    function is_newer_1_0_0_rc_2(array $copy, ?array $chosen): bool
     {
         return null === $chosen
             || version_compare($copy['version'], $chosen['version'], '>');
@@ -243,7 +243,7 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      *
      * @param array<mixed> $copy
      */
-    function runs_here_1_0_0_rc_1(array $copy): bool
+    function runs_here_1_0_0_rc_2(array $copy): bool
     {
         $php       = $copy['requiredPhpVersion'] ?? null;
         $wordPress = $copy['requiredWordPressVersion'] ?? null;
@@ -257,9 +257,9 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
     /**
      * loads the classes of this copy and boots it
      */
-    function boot_1_0_0_rc_1(): void
+    function boot_1_0_0_rc_2(): void
     {
-        spl_autoload_register(load_class_1_0_0_rc_1(...), true, true);
+        spl_autoload_register(load_class_1_0_0_rc_2(...), true, true);
 
         if (is_file(__DIR__ . '/vendor-prefixed/autoload.php')) {
             require_once __DIR__ . '/vendor-prefixed/autoload.php';
@@ -273,7 +273,7 @@ if (! function_exists(__NAMESPACE__ . '\register_1_0_0_rc_1')) {
      * the libraries it bundles under `Vendor\` from its `vendor-prefixed/`,
      * or from the autoloader of the plugin or theme that prefixed them
      */
-    function load_class_1_0_0_rc_1(string $class): void
+    function load_class_1_0_0_rc_2(string $class): void
     {
         $prefix = __NAMESPACE__ . '\\';
 

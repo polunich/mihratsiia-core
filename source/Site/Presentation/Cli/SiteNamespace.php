@@ -28,7 +28,7 @@ use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\CommandNamespace;
  * reads the sites of the network
  *
  * each site comes with what the modules of the core keep of it,
- * as the sites list of the REST API and the screen of the sites show it
+ * as the sites list of the REST API shows it
  */
 final class SiteNamespace extends CommandNamespace
 {

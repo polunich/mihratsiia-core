@@ -37,7 +37,7 @@ use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\CommandNamespace;
  * or a theme asked of the sites, of a kind a module of the core does.
  * the history keeps every job until it is deleted,
  * with the sites it reached and what each module keeps of it,
- * as the REST API and the screen of the jobs show them
+ * as the REST API shows them
  *
  * a command that starts a job performs it to its end in its own process,
  * and `perform` does so with a job left running.

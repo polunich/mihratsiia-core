@@ -25,7 +25,6 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Repair;
 use Override;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Reports\HasConclusion;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Reports\Report;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
 
 /**
@@ -38,11 +37,11 @@ final readonly class RepairReport implements Report
     use HasConclusion;
 
     /**
-     * @param list<MigrationId> $realignedMigrationIds migrations
-     *                                                 whose checksum now
-     *                                                 matches the edited file
-     * @param list<MigrationId> $deletedMigrationIds migrations whose file
-     *                                               is gone, now marked deleted
+     * @param list<RepairedMigration> $realignedMigrations those whose checksum
+     *                                                     was made to match
+     *                                                     the edited file
+     * @param list<RepairedMigration> $deletedMigrations those marked deleted,
+     *                                                   as their file is gone
      * @param list<ForgottenTarget> $forgottenTargets the sites and networks
      *                                                that no longer exist,
      *                                                whose rows it dropped
@@ -52,8 +51,8 @@ final readonly class RepairReport implements Report
      *                                whose files are unreadable
      */
     public function __construct(
-        public array $realignedMigrationIds,
-        public array $deletedMigrationIds,
+        public array $realignedMigrations,
+        public array $deletedMigrations,
         public array $forgottenTargets,
         private array $refusals,
     ) {}
@@ -71,8 +70,8 @@ final readonly class RepairReport implements Report
             $this->forgottenTargets,
         );
 
-        return count($this->realignedMigrationIds)
-            + count($this->deletedMigrationIds)
+        return count($this->realignedMigrations)
+            + count($this->deletedMigrations)
             + array_sum($forgottenCounts);
     }
 

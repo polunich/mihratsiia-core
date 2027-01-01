@@ -41,20 +41,20 @@ final readonly class RollBackParameters implements Parameters
 {
     public const string KIND = Area::NAMESPACE_NAME . '/rollback';
 
-    public bool $callsSitesAgain;
-
     /**
      * @param RunId|null $runId the migrate run to undo,
      *                          the latest where it is null
      * @param Limits $limits each call is served within them
+     * @param bool $callsSitesAgain whether a site whose rollback stopped
+     *                              at its time limit is called again,
+     *                              as long as its rollbacks move the work on
      */
     public function __construct(
         public ?Filter $siteFilter = null,
         public ?RunId $runId = null,
         public Limits $limits = new Limits(),
-    ) {
-        $this->callsSitesAgain = false;
-    }
+        public bool $callsSitesAgain = true,
+    ) {}
 
     #[Override]
     public function kind(): string

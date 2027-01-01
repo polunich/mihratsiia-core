@@ -23,6 +23,7 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Entries;
 
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Skips\Skips;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
@@ -33,7 +34,8 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 
 /**
- * drops the rows the ledger keeps of a deleted site; its history stays.
+ * drops the rows and the skips the ledger keeps of a deleted site;
+ * its history stays.
  * a process may delete a site of another network than its own,
  * so the lock it takes is that of the network of the site.
  * where another run holds that lock past the wait,
@@ -45,6 +47,7 @@ final readonly class ForgetSite
 {
     public function __construct(
         private Entries $entries,
+        private Skips $skips,
         private Networks $networks,
         private Lock $lock,
     ) {}
@@ -63,6 +66,15 @@ final readonly class ForgetSite
         $this->lock
             ->forNetwork($networkId)
             ->take($limits->lockWaitSeconds)
-            ->run(fn() => $this->entries->removeTarget(Target::site($siteId)));
+            ->run(fn() => $this->forget(Target::site($siteId)));
+    }
+
+    /**
+     * @throws DatabaseException
+     */
+    private function forget(Target $site): void
+    {
+        $this->entries->removeTarget($site);
+        $this->skips->removeTarget($site);
     }
 }

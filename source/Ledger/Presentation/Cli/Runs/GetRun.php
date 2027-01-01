@@ -103,7 +103,7 @@ final readonly class GetRun implements Tabular
     public function __invoke(array $args, array $assocArgs): void
     {
         $options = new Options($assocArgs, $this->console);
-        $runId   = $this->argument->id($args[0] ?? '');
+        $runId   = $this->argument->id($args[0]);
 
         try {
             $run = $this->run($runId);

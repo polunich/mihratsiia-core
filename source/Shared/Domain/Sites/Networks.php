@@ -35,7 +35,7 @@ interface Networks
     /**
      * the network this process serves
      */
-    public function ownId(): NetworkId;
+    public function servedId(): NetworkId;
 
     /**
      * the main network of the installation, to which falls what no network
@@ -47,7 +47,7 @@ interface Networks
      * whether the network this process serves is that of the site;
      * it is none of a site that does not exist
      */
-    public function isOwnOf(SiteId $siteId): bool;
+    public function servesNetworkOf(SiteId $siteId): bool;
 
     /**
      * the network the site names as its own, whether or not that network

@@ -26,12 +26,14 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan;
 
 use Polunich\Mihratsiia\Core\Migration\Domain\Batched;
+use Polunich\Mihratsiia\Core\Migration\Domain\BatchedReversible;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\InvalidMigrationFileException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationCategory;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
+use Polunich\Mihratsiia\Core\Migration\Domain\Reversible;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
 
 /**
@@ -50,9 +52,11 @@ final readonly class Resolver
 
     /**
      * @throws InvalidMigrationFileException when no adapter knows the format
-     *                                       of the file, or the migration
+     *                                       of the file, the migration
      *                                       it holds is of both kinds,
-     *                                       or batched in a repeatable file
+     *                                       or is undone in both ways,
+     *                                       or is batched
+     *                                       in a repeatable file
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly
      * @throws ListenerFailedException when the code fails otherwise
@@ -66,11 +70,11 @@ final readonly class Resolver
             return self::unambiguous($value, $file);
         }
 
-        $own      = $this->registry->find($file->extensionId)?->adapter;
-        $adapters = $this->registry->adapters();
+        $extensionAdapter = $this->registry->find($file->extensionId)?->adapter;
+        $adapters         = $this->registry->adapters();
 
-        if (null !== $own) {
-            $adapters = [$own, ...$adapters];
+        if (null !== $extensionAdapter) {
+            $adapters = [$extensionAdapter, ...$adapters];
         }
 
         foreach ($adapters as $adapter) {
@@ -89,8 +93,10 @@ final readonly class Resolver
 
     /**
      * @throws InvalidMigrationFileException when the migration
-     *                                       is of both kinds, or a repeatable
-     *                                       file holds a batched one
+     *                                       is of both kinds,
+     *                                       is undone in both ways,
+     *                                       or a repeatable file
+     *                                       holds a batched one
      */
     private static function unambiguous(
         Migration|Batched $migration,
@@ -98,6 +104,15 @@ final readonly class Resolver
     ): Migration|Batched {
         if ($migration instanceof Migration && $migration instanceof Batched) {
             throw InvalidMigrationFileException::ambiguous($file->path);
+        }
+
+        if (
+            $migration instanceof Reversible
+            && $migration instanceof BatchedReversible
+        ) {
+            throw InvalidMigrationFileException::ambiguouslyReversible(
+                $file->path,
+            );
         }
 
         // a cursor belongs to the contents it stepped through,

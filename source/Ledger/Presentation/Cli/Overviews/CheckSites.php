@@ -83,7 +83,7 @@ final readonly class CheckSites
             new CheckParameters(
                 $this->siteFilterOption->sites(
                     $options,
-                    ($this->sites)()->ownId(),
+                    ($this->sites)()->servedId(),
                 ),
             ),
             StatusSummary::class,

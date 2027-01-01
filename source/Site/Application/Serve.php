@@ -77,7 +77,7 @@ final readonly class Serve
     public function __invoke(SiteId $siteId, Call $call): object
     {
         if (
-            $this->sites->ownId()->equals($siteId)
+            $this->sites->servedId()->equals($siteId)
             || $this->newSites->isCreating($siteId)
         ) {
             return ($this->serveCall)($call);
@@ -85,7 +85,7 @@ final readonly class Serve
 
         try {
             return $this->processes->serve(
-                new SentCall($this->networks->ownId(), $siteId, $call),
+                new SentCall($this->networks->servedId(), $siteId, $call),
             );
         } catch (UnreachedException $exception) {
             $this->events->publish(

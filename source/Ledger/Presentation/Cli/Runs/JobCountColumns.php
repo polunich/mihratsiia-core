@@ -50,7 +50,7 @@ final readonly class JobCountColumns implements Columns
     {
         return [
             'changed_count' => 'what the runs of the job changed, summed over'
-                . ' its sites; empty where none of them ran',
+                . ' its sites; empty where none of them finished',
             'failed_count'  => 'what failed in the runs, or whose undoing did',
             'refusal_count' => 'the extensions and migrations the runs'
                 . ' refused',

@@ -62,7 +62,7 @@ final readonly class RunRecord
      *                              or whose undoing did
      * @param int|null $refusalCount the extensions and migrations it refused
      * @param bool|null $isComplete false where a time limit stopped a migrate
-     *                              run before everything it had to was done;
+     *                              run or a rollback before its end;
      *                              null for a run of every other kind
      *                              and for one that did not finish
      * @param list<Refusal> $refusals the extensions and migrations it refused,

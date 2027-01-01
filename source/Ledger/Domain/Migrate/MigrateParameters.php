@@ -73,11 +73,19 @@ final readonly class MigrateParameters implements Parameters
         Limits $budget,
     ): MigrateCall {
         return new MigrateCall(
-            Selection::networkAndSite($siteId)
-                ->withExtensions($this->extensions),
+            $this->selection($siteId),
             $this->limits->narrowedTo($budget),
             $origin,
             $jobId,
         );
+    }
+
+    /**
+     * what the job takes as it serves the site
+     */
+    public function selection(SiteId $siteId): Selection
+    {
+        return Selection::networkAndSite($siteId)
+            ->withExtensions($this->extensions);
     }
 }

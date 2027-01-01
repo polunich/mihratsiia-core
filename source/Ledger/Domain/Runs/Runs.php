@@ -68,8 +68,8 @@ interface Runs
 
     /**
      * the latest migrate run that applied a migration of one of the extensions,
-     * null where none did: a row of the ledger applied still
-     * or left rolling back by a rollback cut off names its run;
+     * null where none did: a row of the ledger names the run
+     * until a rollback undid it whole (`Entry::$applyingRunId`);
      * a migration whose name starts with the excluded prefix does not count
      *
      * @param list<ExtensionId> $extensionIds
@@ -80,6 +80,14 @@ interface Runs
         array $extensionIds,
         string $excludedPrefix,
     ): ?RunId;
+
+    /**
+     * the migrate run that the latest rollback of the job in a process
+     * of the site undid, null where the job rolled back nothing there
+     *
+     * @throws DatabaseException
+     */
+    public function undoneId(JobId $jobId, SiteId $siteId): ?RunId;
 
     /**
      * keeps the run as it holds it, in place of the one of its id
@@ -136,8 +144,9 @@ interface Runs
     public function countsOfJobSites(array $jobSites): array;
 
     /**
-     * how many runs of each job a row of the ledger names as the last run
-     * to write its migration (`Entry::$runId`)
+     * how many runs of each job a row of the ledger names, as the run
+     * of the last attempt or as the one that applied its migration
+     * (`Entry::$runId`, `Entry::$applyingRunId`)
      *
      * @param list<JobId> $jobIds
      *

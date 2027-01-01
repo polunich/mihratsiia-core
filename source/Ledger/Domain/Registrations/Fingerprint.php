@@ -28,8 +28,8 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Registrations;
 use InvalidArgumentException;
 
 /**
- * what any process can read about a registration, in one value
- * (`Fingerprints`). kept with the registration as its site was checked,
+ * what any process can read about a registration, in one value.
+ * kept with the registration as its site was checked,
  * it tells whether anything the check read has changed since
  *
  * @internal

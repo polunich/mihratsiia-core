@@ -38,6 +38,11 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 final readonly class RegisteredExtension
 {
     /**
+     * @var array<string, true> by the key of the entry (`EntryId::key()`)
+     */
+    private array $takenKeys;
+
+    /**
      * @param list<StatusEntry> $entries those of the extension
      *                                   on the installation
      *                                   and on the network
@@ -70,5 +75,35 @@ final readonly class RegisteredExtension
          * and nothing checked it since, and where wordpress blocks the site
          */
         public bool $isReached = true,
-    ) {}
+        /**
+         * @var list<StatusEntry> what a migrate run of that site takes
+         *                        on the installation and on the network,
+         *                        in its order, of other extensions as well
+         */
+        public array $taken = [],
+        /**
+         * @var list<Refusal> why migrations of the extension wait
+         *                    where a run does not refuse it,
+         *                    with those of the extensions waited for
+         */
+        public array $waits = [],
+    ) {
+        $takenKeys = [];
+
+        foreach ($taken as $entry) {
+            $takenKeys[$entry->id->key()] = true;
+        }
+
+        $this->takenKeys = $takenKeys;
+    }
+
+    /**
+     * whether a migrate run of the site leaves the migration out,
+     * though it is one to consider
+     */
+    public function holdsBack(StatusEntry $entry): bool
+    {
+        return $entry->isConsidered()
+            && ! isset($this->takenKeys[$entry->id->key()]);
+    }
 }

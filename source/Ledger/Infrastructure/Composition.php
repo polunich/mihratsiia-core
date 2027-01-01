@@ -24,60 +24,97 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure;
 
 use Polunich\Mihratsiia\Core\Job\Domain\Deletion\JobsDeleting;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\Composition as JobComposition;
+use Polunich\Mihratsiia\Core\Ledger\Application\AskSite;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\Check;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\CheckCallHandler;
+use Polunich\Mihratsiia\Core\Ledger\Application\Check\PrepareExtensionCheck;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\RenewCheck;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\FindEarlyDependents;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\ReadUnmetDependencies;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Application\Entries\ForgetSite;
 use Polunich\Mihratsiia\Core\Ledger\Application\Forget\Forget;
 use Polunich\Mihratsiia\Core\Ledger\Application\Forget\ForgetCallHandler;
 use Polunich\Mihratsiia\Core\Ledger\Application\HandOver\HandOver;
 use Polunich\Mihratsiia\Core\Ledger\Application\HandOver\HandOverCallHandler;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\ApplyMigration;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareAutomaticRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareNetworkMigrateRun;
 use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Migrate;
 use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\MigrateCallHandler;
-use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\PlanNetworkMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\RecordDependencies;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\RecordRemovals;
+use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\FindExtensionSite;
+use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\Fingerprints;
 use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\ReadChangedSite;
 use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\ReadLoadedRegistrations;
 use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\ReadNetworkRegistrations;
 use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\ReadRegistrations;
-use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PlanNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\RequireExtensionSites;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareRepair;
 use Polunich\Mihratsiia\Core\Ledger\Application\Repair\Repair;
 use Polunich\Mihratsiia\Core\Ledger\Application\Repair\RepairCallHandler;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\FindAppliedParts;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\PrepareJobRollback;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\ReadJobRollbackPlan;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\RollBackJob;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\RollBackJobCallHandler;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\RollbackJobPlanCallHandler;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\CheckDependents;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\CheckRollback;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\FindUndoneRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\PlanRollback;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\ReadRollbackPlan;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\ReadUndoneEntries;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\RollbackPlanCallHandler;
 use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\RollBack;
 use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\RollBackCallHandler;
-use Polunich\Mihratsiia\Core\Ledger\Application\Runs\CallMigration;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\UndoRun;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\EraseUserRuns;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RemoveJobHistory;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunDeletionRefusals;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunHistory;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunLockHolders;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunReader;
+use Polunich\Mihratsiia\Core\Ledger\Application\Skips\AskCondition;
+use Polunich\Mihratsiia\Core\Ledger\Application\Skips\IsApplicable;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\FindUnmigratedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\GatherStatus;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\HasOutstandingMigrations;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadNetworkOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadNetworkOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadSiteOverview;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadNetworkStatus;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadSiteOverview;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStaleChecks;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStatus;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadTargetStatus;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\StatusCallHandler;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Baselines;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStaleChecks;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\Baselines;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\ReadHistoryTable;
 use Polunich\Mihratsiia\Core\Ledger\Domain\JobKinds\CheckJobKind;
+use Polunich\Mihratsiia\Core\Ledger\Domain\JobKinds\RollBackJobKind;
 use Polunich\Mihratsiia\Core\Ledger\Domain\JobKinds\RunJobKind;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Owners;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Ownership;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Fingerprints;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\RecordedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Registrations;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Standing;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Removals\UnappliedRemovals;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Summaries\StatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\RelyingRows;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\StaleCheckSource;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\TargetScope;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbAppliedParts;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbDependencies;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbEntries;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbOutcomes;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbOwners;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbRegistrations;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbRuns;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbSkips;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database\WpdbStatusSummaries;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\CheckParametersCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\ForgetParametersCodec;
@@ -86,6 +123,8 @@ use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\MigrateNetworkP
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\MigrateParametersCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\RepairNetworkParametersCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\RepairParametersCodec;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\RollBackJobParametersCodec;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\RollBackNetworkParametersCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters\RollBackParametersCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\CheckCallCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\ForgetCallCodec;
@@ -93,6 +132,9 @@ use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\HandOverCallCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\MigrateCallCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\RepairCallCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\RollBackCallCodec;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\RollBackJobCallCodec;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\RollbackJobPlanCallCodec;
+use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\RollbackPlanCallCodec;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire\StatusCallCodec;
 use Polunich\Mihratsiia\Core\Migration\Domain\Area;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
@@ -102,6 +144,7 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Composition as SharedComposition;
+use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Schema\Schema;
 use Polunich\Mihratsiia\Core\Site\Domain\Events\SiteForgotten;
 use Polunich\Mihratsiia\Core\Site\Domain\Events\SiteUnreached;
@@ -119,15 +162,15 @@ final readonly class Composition
      * a release that changes a table raises it, with the upgrade that takes
      * the tables of the version before to it (`Schema`)
      */
-    private const int SCHEMA_VERSION = 1;
+    private const int SCHEMA_VERSION = 6;
 
     /**
      * the lowest version of the core that may use the tables at this version;
      * an upgrade that changes what older code reads or writes raises it
-     * to the release that brings the upgrade (`Schema`),
+     * to the major version that brings the upgrade (`Schema`),
      * the first pre-release of it where one came before
      */
-    private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.1';
+    private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.3';
 
     public Schema $schema;
 
@@ -138,6 +181,14 @@ final readonly class Composition
     public Repair $repair;
 
     public RollBack $rollBack;
+
+    public PlanRollback $planRollback;
+
+    public ReadRollbackPlan $readRollbackPlan;
+
+    public PrepareJobRollback $prepareJobRollback;
+
+    public ReadJobRollbackPlan $readJobRollbackPlan;
 
     public HandOver $handOver;
 
@@ -153,9 +204,19 @@ final readonly class Composition
 
     public ReadNetworkStatus $readNetworkStatus;
 
-    public PlanNetworkMigrateRun $planNetworkMigrateRun;
+    public PrepareExtensionCheck $prepareExtensionCheck;
 
-    public PlanNetworkRepair $planNetworkRepair;
+    public RequireExtensionSites $requireExtensionSites;
+
+    public PrepareMigrateRun $prepareMigrateRun;
+
+    public PrepareAutomaticRun $prepareAutomaticRun;
+
+    public PrepareNetworkMigrateRun $prepareNetworkMigrateRun;
+
+    public PrepareRepair $prepareRepair;
+
+    public PrepareNetworkRepair $prepareNetworkRepair;
 
     public RunReader $runReader;
 
@@ -178,6 +239,8 @@ final readonly class Composition
     public GatherStatus $gatherStatus;
 
     public ReadSiteOverview $readSiteOverview;
+
+    public FindUnmigratedExtensions $findUnmigratedExtensions;
 
     /**
      * registers with `Site` what serves and carries the ledger's kinds of call:
@@ -218,15 +281,34 @@ final readonly class Composition
                 WpdbStatusSummaries::table($connection),
                 WpdbOwners::table($connection),
                 WpdbRegistrations::table($connection),
+                WpdbSkips::table($connection),
+                WpdbDependencies::table($connection),
+            ],
+            [
+                2 => static fn(Connection $connection)
+                    => $connection->create(WpdbSkips::table($connection)),
+                3 => WpdbOutcomes::addTargetCount(...),
+                4 => WpdbDependencies::create(...),
+                5 => WpdbRuns::tellCompletenessOfRollbacks(...),
+                6 => WpdbEntries::addApplyingRun(...),
             ],
             referencedSchemas: [$job->schema],
         );
 
-        $entries = new WpdbEntries(
+        $targetScope = new TargetScope($shared->networkScope);
+        $relyingRows = new RelyingRows($connection, $targetScope);
+        $entries     = new WpdbEntries(
             $connection,
             $this->schema,
             $shared->unitOfWork,
-            new TargetScope($shared->networkScope),
+            $targetScope,
+            $relyingRows,
+        );
+        $skips        = new WpdbSkips($connection, $this->schema, $targetScope);
+        $dependencies = new WpdbDependencies(
+            $connection,
+            $this->schema,
+            $relyingRows,
         );
         $runs = new WpdbRuns(
             $connection,
@@ -241,6 +323,11 @@ final readonly class Composition
             $shared->sites,
             $shared->installationLock,
             $shared->clock,
+            new ReadHistoryTable(
+                $migration->historyTables,
+                $migration->files,
+                $shared->networks,
+            ),
         );
         $this->owners = new WpdbOwners($connection, $this->schema);
 
@@ -263,24 +350,57 @@ final readonly class Composition
             $shared->eventBus,
         );
 
+        $unappliedRemovals = new UnappliedRemovals($skips);
         $refusedExtensions = new RefusedExtensions(
             $migration->registry,
             $migration->files,
             $ownership,
             $baselines,
             $entries,
+            $unappliedRemovals,
+            $shared->networks,
         );
+
+        $askCondition = new AskCondition($migration->callAtTarget);
+        $isApplicable = new IsApplicable(
+            $migration->resolver,
+            $askCondition,
+        );
+        $readTargetStatus = new ReadTargetStatus(
+            $migration->registry,
+            $isApplicable,
+            $skips,
+            $shared->sites,
+        );
+        $this->findUnmigratedExtensions = new FindUnmigratedExtensions(
+            $refusedExtensions,
+            $migration->presences,
+            $entries,
+            $readTargetStatus,
+            $shared->networks,
+        );
+        $readUnmetDependencies = new ReadUnmetDependencies(
+            $migration->presences,
+            $entries,
+            $unappliedRemovals,
+            $shared->networks,
+        );
+        $startRunWalk = new StartRunWalk(
+            $readUnmetDependencies,
+            $migration->presences,
+            $shared->networks,
+        );
+        $findEarlyDependents = new FindEarlyDependents($entries);
 
         $this->readStatus = new ReadStatus(
             $refusedExtensions,
             $migration->presences,
             $entries,
+            $readTargetStatus,
+            $startRunWalk,
+            $findEarlyDependents,
             $shared->sites,
             $shared->networks,
-        );
-        $callMigration = new CallMigration(
-            $migration->queryGuard,
-            $shared->sites,
         );
         $this->migrate = new Migrate(
             $refusedExtensions,
@@ -291,39 +411,85 @@ final readonly class Composition
             $shared->sites,
             $shared->networks,
             $site->newSites,
-            $migration->resolver,
-            $callMigration,
+            $startRunWalk,
+            new ApplyMigration(
+                $entries,
+                $skips,
+                $migration->resolver,
+                $migration->callAtTarget,
+                $migration->takeSteps,
+                $askCondition,
+                $findEarlyDependents,
+                $history,
+                $shared->clock,
+                $shared->monotonicClock,
+                $shared->eventBus,
+            ),
+            new RecordRemovals($entries, $history, $shared->clock),
+            new RecordDependencies($dependencies, $shared->networks),
+            $isApplicable,
             $history,
-            $shared->clock,
             $shared->monotonicClock,
-            $shared->eventBus,
         );
         $this->repair = new Repair(
             $migration->registry,
             $migration->files,
             $entries,
+            $skips,
             $shared->installationLock,
-            $shared->sites,
-            $shared->networks,
             $history,
             $ownership,
         );
-        $this->rollBack = new RollBack(
+
+        $findUndoneRun = new FindUndoneRun(
             $migration->registry,
-            $migration->files,
             $entries,
             $runs,
-            $shared->networkLock,
-            $shared->installationLock,
+        );
+        $readUndoneEntries = new ReadUndoneEntries($entries, $runs);
+        $checkRollback     = new CheckRollback(
+            $readUndoneEntries,
+            $outcomes,
+            $migration->files,
+            $migration->resolver,
             $shared->sites,
             $shared->networks,
-            $migration->resolver,
-            $callMigration,
+            new CheckDependents($entries, $dependencies, $shared->networks),
+        );
+        $this->planRollback = new PlanRollback(
+            $findUndoneRun,
+            $checkRollback,
+            $ownership,
+        );
+        $undoRun = new UndoRun(
+            $readUndoneEntries,
+            $checkRollback,
+            $entries,
+            $dependencies,
+            $shared->networkLock,
+            $shared->installationLock,
+            $shared->networks,
+            $migration->callAtTarget,
+            $migration->takeSteps,
             $history,
             $shared->clock,
             $shared->monotonicClock,
             $shared->eventBus,
             $ownership,
+        );
+        $this->rollBack = new RollBack($findUndoneRun, $history, $undoRun);
+
+        $appliedParts = new WpdbAppliedParts(
+            $connection,
+            $this->schema,
+            $shared->networkScope,
+        );
+        $rollBackJob = new RollBackJob(
+            $appliedParts,
+            $findUndoneRun,
+            $undoRun,
+            $shared->networks,
+            $shared->sites,
         );
         $this->handOver = new HandOver(
             $migration->registry,
@@ -336,6 +502,7 @@ final readonly class Composition
             $shared->installationLock,
             $history,
             $entries,
+            $skips,
             $ownership,
         );
         $this->hasOutstandingMigrations = new HasOutstandingMigrations(
@@ -345,6 +512,8 @@ final readonly class Composition
             $entries,
             $baselines,
             $ownership,
+            $readTargetStatus,
+            $unappliedRemovals,
             $shared->networks,
         );
         $this->runReader = new RunReader(
@@ -354,6 +523,7 @@ final readonly class Composition
         );
         $this->forgetSite = new ForgetSite(
             $entries,
+            $skips,
             $shared->networks,
             $shared->networkLock,
         );
@@ -381,6 +551,9 @@ final readonly class Composition
             $migration->installedCode,
             $migration->presences,
             $migration->files,
+            $entries,
+            $readUnmetDependencies,
+            $shared->networks,
         );
         $readRegistrations = new ReadRegistrations(
             $migration->installedCode,
@@ -406,27 +579,56 @@ final readonly class Composition
             $shared->clock,
             $shared->unitOfWork,
         );
+        $standing = new Standing(
+            $migration->installedCode,
+            $migration->presences,
+            $site->directory,
+        );
         $this->readNetworkStatus = new ReadNetworkStatus(
             new ReadNetworkRegistrations(
                 $this->registrations,
                 $recordedExtensions,
                 $readLoadedRegistrations,
             ),
-            new Standing(
-                $migration->installedCode,
-                $migration->presences,
-                $site->directory,
-            ),
+            $standing,
             $this->readStatus,
             $entries,
             $statusSummaries,
             $site->directory,
             $shared->networks,
         );
-        $this->planNetworkMigrateRun = new PlanNetworkMigrateRun(
+        $findExtensionSite = new FindExtensionSite(
+            $this->registrations,
+            $recordedExtensions,
+            $readLoadedRegistrations,
+            $standing,
+            $site->directory,
+        );
+        $this->requireExtensionSites = new RequireExtensionSites(
+            $findExtensionSite,
+            $site->directory,
+        );
+        $this->prepareExtensionCheck = new PrepareExtensionCheck(
+            $findExtensionSite,
+            $shared->sites,
+            $site->directory,
+        );
+        $this->prepareMigrateRun = new PrepareMigrateRun(
+            $this->requireExtensionSites,
+        );
+        $this->prepareAutomaticRun = new PrepareAutomaticRun(
+            $migration->registry,
+            $migration->loadedCode,
+            $this->readStatus,
+            $shared->sites,
+        );
+        $this->prepareNetworkMigrateRun = new PrepareNetworkMigrateRun(
+            $this->requireExtensionSites,
             $this->readNetworkStatus,
         );
-        $this->planNetworkRepair = new PlanNetworkRepair(
+        $this->prepareRepair        = new PrepareRepair($this->requireExtensionSites);
+        $this->prepareNetworkRepair = new PrepareNetworkRepair(
+            $this->requireExtensionSites,
             $this->readNetworkStatus,
         );
         $this->readNetworkOverview = new ReadNetworkOverview(
@@ -434,10 +636,33 @@ final readonly class Composition
             $statusSummaries,
             $this->readNetworkStatus,
         );
+
+        $askSite            = new AskSite($site->serve, $site->directory);
         $this->gatherStatus = new GatherStatus(
-            $site->serve,
+            $askSite,
             $shared->sites,
             $site->directory,
+        );
+        $this->readRollbackPlan = new ReadRollbackPlan(
+            $askSite,
+            $this->planRollback,
+            $readUndoneEntries,
+            $runs,
+            $shared->networks,
+        );
+        $findAppliedParts          = new FindAppliedParts($job->jobs, $appliedParts);
+        $this->readJobRollbackPlan = new ReadJobRollbackPlan(
+            $findAppliedParts,
+            $askSite,
+            $shared->networks,
+            $shared->sites,
+        );
+        $this->prepareJobRollback = new PrepareJobRollback(
+            $findAppliedParts,
+            $this->readJobRollbackPlan,
+            $job->jobs,
+            $shared->networks,
+            $shared->sites,
         );
         $this->readSiteOverview    = new ReadSiteOverview($this->gatherStatus);
         $this->readStatusSummaries = new ReadStatusSummaries(
@@ -486,6 +711,15 @@ final readonly class Composition
             new RollBackCallHandler($this->rollBack, $this->check),
         );
         $site->serveHere->register(
+            new RollbackPlanCallHandler($this->planRollback),
+        );
+        $site->serveHere->register(
+            new RollBackJobCallHandler($rollBackJob, $this->check),
+        );
+        $site->serveHere->register(
+            new RollbackJobPlanCallHandler($this->planRollback),
+        );
+        $site->serveHere->register(
             new HandOverCallHandler($this->handOver, $this->check),
         );
         $site->serveHere->register(
@@ -497,6 +731,9 @@ final readonly class Composition
         $site->codec->register(new MigrateCallCodec());
         $site->codec->register(new RepairCallCodec());
         $site->codec->register(new RollBackCallCodec());
+        $site->codec->register(new RollbackPlanCallCodec());
+        $site->codec->register(new RollBackJobCallCodec());
+        $site->codec->register(new RollbackJobPlanCallCodec());
         $site->codec->register(new HandOverCallCodec());
         $site->codec->register(new ForgetCallCodec());
 
@@ -535,6 +772,8 @@ final readonly class Composition
         $job->kinds->register(RunJobKind::repair());
         $job->kinds->register(RunJobKind::repairNetwork());
         $job->kinds->register(RunJobKind::rollBack());
+        $job->kinds->register(RollBackJobKind::ofSites());
+        $job->kinds->register(RollBackJobKind::ofNetwork());
         $job->kinds->register(RunJobKind::handOver());
         $job->kinds->register(RunJobKind::forget());
 
@@ -544,6 +783,8 @@ final readonly class Composition
         $job->parameters->register(new RepairParametersCodec());
         $job->parameters->register(new RepairNetworkParametersCodec());
         $job->parameters->register(new RollBackParametersCodec());
+        $job->parameters->register(new RollBackJobParametersCodec());
+        $job->parameters->register(new RollBackNetworkParametersCodec());
         $job->parameters->register(new HandOverParametersCodec());
         $job->parameters->register(new ForgetParametersCodec());
 

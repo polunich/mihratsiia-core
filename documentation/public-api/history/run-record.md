@@ -23,7 +23,7 @@ a run as the history keeps it, read once: what it did to the ledger, where it ra
 - `readonly int|null $changedCount`: what the run changed
 - `readonly int|null $failedCount`: the migrations that failed, or whose undoing did
 - `readonly int|null $refusalCount`: the extensions and migrations it refused
-- `readonly bool|null $isComplete`: false where a time limit stopped a migrate run before everything it had to was done; null for a run of every other kind and for one that did not finish
+- `readonly bool|null $isComplete`: false where a time limit stopped a migrate run or a rollback before its end; null for a run of every other kind and for one that did not finish
 - `readonly list<`[`Refusal`](../running/refusal.md)`> $refusals`: the extensions and migrations it refused, each with the kinds of target it kept a migration from being applied on (`Refusal::$targetKinds`)
 - `readonly DateTimeImmutable $startTime`
 - `readonly DateTimeImmutable|null $finishTime`: when it finished; null while it runs, and where it was abandoned

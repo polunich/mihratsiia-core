@@ -24,7 +24,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews;
 
 use Closure;
 use Override;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadSiteOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadSiteOverview;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
@@ -113,7 +113,7 @@ final readonly class GetSiteOverview implements Tabular
     public function __invoke(array $args, array $assocArgs): void
     {
         $options = new Options($assocArgs, $this->console);
-        $siteId  = $this->argument->id($args[0] ?? '');
+        $siteId  = $this->argument->id($args[0]);
 
         try {
             $this->console->items(

@@ -2,6 +2,6 @@
 
 `Polunich\Mihratsiia\Core\Migration\Domain\Queries\QueryFailedException`
 
-a query a migration sent failed, and no later query of that call into it that may change data ran: the migration failed, whatever it answered. what the call threw after the failure follows from it, and is the previous of this one
+a query that a call into the code of an extension sent failed, and no later query of the call that may change data ran: the call failed, whatever it answered. what it threw after the failure follows from it, and is the previous of this one
 
 `final class QueryFailedException extends RuntimeException`

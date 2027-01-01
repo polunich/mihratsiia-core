@@ -34,7 +34,7 @@ use Polunich\Mihratsiia\Core\Shared\Presentation\Wordings;
 
 /**
  * a reason in the words of whoever reads it:
- * the extensions and migration files refused (`own()`),
+ * the extensions and migration files refused (`ofModule()`),
  * and through `of()` every other reason as the shared kernel words it
  *
  * @internal
@@ -45,14 +45,14 @@ final class Wording
 
     public static function of(Reason $reason): string
     {
-        return new Wordings([Area::NAMESPACE_NAME => [self::own(...)]])
+        return new Wordings([Area::NAMESPACE_NAME => [self::ofModule(...)]])
             ->of($reason);
     }
 
     /**
      * the words of a reason this module tells, null for any other
      */
-    public static function own(Reason $reason): ?string
+    public static function ofModule(Reason $reason): ?string
     {
         $extension = $reason->text('extension');
         $path      = $reason->text('path');
@@ -79,10 +79,32 @@ final class Wording
             InvalidExtensionException::EMPTY_DIRECTORY => sprintf(
                 /* translators: %s: the id of an extension */
                 __(
-                    'extension "%s" names a migration directory by an empty path',
+                    'extension "%s" names a directory by an empty path',
                     'mihratsiia-core',
                 ),
                 $extension,
+            ),
+            InvalidExtensionException::NO_DIRECTORY_FOR_TARGET_KIND => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: a kind of target, installation, network or site,
+                 * as code and commands name it */
+                __(
+                    'extension "%1$s" registers no migration directory for the target kind "%2$s"',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('targetKind'),
+            ),
+            InvalidExtensionException::SEVERAL_DIRECTORIES => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: kinds of target, installation, network or site,
+                 * as code and commands name them, joined by commas */
+                __(
+                    'extension "%1$s" registers migration directories for several target kinds, %2$s: name the one the new migration applies to',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('targetKinds'),
             ),
             InvalidExtensionException::UNREADABLE_DIRECTORY => sprintf(
                 /* translators: 1: the path of a directory,
@@ -158,12 +180,89 @@ final class Wording
                 ),
                 $extension,
             ),
+            InvalidExtensionException::INVALID_REMOVED_MIGRATION => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: the version of the plugin or theme,
+                 * 3: the name of a migration,
+                 * 4: the prefix of a repeatable migration,
+                 * 5: how many characters a name has at most */
+                __(
+                    'extension "%1$s" declares that version "%2$s" removed migration "%3$s": a version starts with a digit and goes on in a-z, A-Z, 0-9, ".", "-", "+" and "_"; a name is <yyyy>_<mm>_<dd>_<name>, or %4$s<name> for a repeatable one, in a-z, A-Z, 0-9 and "_", %5$d characters at most',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('version'),
+                $reason->text('migration'),
+                MigrationName::REPEATABLE_PREFIX,
+                MigrationName::MAXIMUM_LENGTH,
+            ),
+            InvalidExtensionException::REMOVED_MIGRATION_ON_DISK => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: the version of the plugin or theme,
+                 * 3: the name of a migration */
+                __(
+                    'extension "%1$s" declares that version %2$s removed migration %3$s, but its file is there: delete the file, or stop declaring the migration removed',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('version'),
+                $reason->text('migration'),
+            ),
+            InvalidExtensionException::MANUAL_MIGRATION_WITHOUT_FILE => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: the name of a migration */
+                __(
+                    'extension "%1$s" declares migration "%2$s" manual, but has no file of that name: correct the name, or stop declaring the migration manual',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('migration'),
+            ),
+            InvalidExtensionException::INVALID_DEPENDENCY => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: the name of a migration,
+                 * 3: the migration it is linked with,
+                 * 4: the prefix of a repeatable migration,
+                 * 5: how many characters a name has at most */
+                __(
+                    'extension "%1$s" links migration "%2$s" with "%3$s": the other one is <extension id>/<migration name>; a name is <yyyy>_<mm>_<dd>_<name>, or %4$s<name> for a repeatable one, in a-z, A-Z, 0-9 and "_", %5$d characters at most',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('migration'),
+                $reason->text('dependency'),
+                MigrationName::REPEATABLE_PREFIX,
+                MigrationName::MAXIMUM_LENGTH,
+            ),
+            InvalidExtensionException::DEPENDENCY_OF_UNKNOWN_MIGRATION
+                => sprintf(
+                    /* translators: 1: the id of an extension,
+                     * 2: the name of a migration */
+                    __(
+                        'extension "%1$s" declares a dependency of its migration %2$s, which has no file',
+                        'mihratsiia-core',
+                    ),
+                    $extension,
+                    $reason->text('migration'),
+                ),
+            InvalidExtensionException::DEPENDENCY_ON_LATER_MIGRATION
+                => sprintf(
+                    /* translators: 1: the id of an extension,
+                     * 2: the name of a migration, 3: the name of another one */
+                    __(
+                        'extension "%1$s" declares that its migration %2$s needs its migration %3$s, which does not run before it',
+                        'mihratsiia-core',
+                    ),
+                    $extension,
+                    $reason->text('migration'),
+                    $reason->text('dependency'),
+                ),
             InvalidExtensionException::REGISTERED_TWICE => sprintf(
                 /* translators: %s: the id of an extension */
                 __('extension "%s" is registered twice', 'mihratsiia-core'),
                 $extension,
             ),
-            InvalidExtensionException::UNKNOWN => sprintf(
+            InvalidExtensionException::NOT_REGISTERED => sprintf(
                 /* translators: %s: the id of an extension */
                 __(
                     'no extension "%s" is registered in this process',
@@ -171,6 +270,15 @@ final class Wording
                 ),
                 $extension,
             ),
+            InvalidExtensionException::RUN_ON_NO_SITE => self::runOnNoSite(
+                $extension,
+                $reason->text('address'),
+            ),
+            InvalidExtensionException::REGISTERED_ON_NO_SITE
+                => self::registeredOnNoSite(
+                    $extension,
+                    $reason->text('address'),
+                ),
             InvalidExtensionException::CYCLE => sprintf(
                 /* translators: %s: the ids of extensions, joined by commas */
                 __(
@@ -234,8 +342,116 @@ final class Wording
                 ),
                 $path,
             ),
+            InvalidMigrationFileException::AMBIGUOUSLY_REVERSIBLE => sprintf(
+                /* translators: %s: the path of a migration file */
+                __(
+                    'migration file %s returns an object that is both Reversible and BatchedReversible',
+                    'mihratsiia-core',
+                ),
+                $path,
+            ),
+            InvalidMigrationFileException::EXISTS => sprintf(
+                /* translators: %s: the path of a migration file */
+                __(
+                    'migration file %s exists already: choose another name',
+                    'mihratsiia-core',
+                ),
+                $path,
+            ),
+            InvalidMigrationFileException::NAMED_AS_REMOVED => sprintf(
+                /* translators: 1: the id of an extension,
+                 * 2: the version of the plugin or theme,
+                 * 3: the name of a migration */
+                __(
+                    'extension "%1$s" declares that version %2$s removed migration %3$s: choose another name for the new one, or stop declaring the old one removed',
+                    'mihratsiia-core',
+                ),
+                $extension,
+                $reason->text('version'),
+                $reason->text('migration'),
+            ),
+            InvalidMigrationFileException::NO_LATER_NAME => sprintf(
+                /* translators: 1: the name of a migration,
+                 * 2: the id of an extension */
+                __(
+                    'no name of a new migration sorts after %1$s, the last of extension "%2$s": give that one a date of the calendar and a number, as 2026_01_31_000001_create_orders',
+                    'mihratsiia-core',
+                ),
+                $reason->text('migration'),
+                $extension,
+            ),
+            InvalidMigrationFileException::UNWRITABLE => sprintf(
+                // translators: %s: the path of a file or of its directory
+                __(
+                    '%s cannot be written: check who may write to the directory it lies in',
+                    'mihratsiia-core',
+                ),
+                $path,
+            ),
             default => null,
         };
+    }
+
+    /**
+     * @param string $address the address of a site that runs the extension,
+     *                        empty where none is known to
+     */
+    private static function runOnNoSite(
+        string $extension,
+        string $address,
+    ): string {
+        if ('' === $address) {
+            return sprintf(
+                /* translators: %s: the id of an extension */
+                __(
+                    'no site is known to run extension "%s": correct the id, activate its plugin or theme, or check the sites, as what a site runs is known from its last check',
+                    'mihratsiia-core',
+                ),
+                $extension,
+            );
+        }
+
+        return sprintf(
+            /* translators: 1: the id of an extension,
+             * 2: the address of a site */
+            __(
+                'none of the sites selected is known to run extension "%1$s", which runs on %2$s: select that site, or check the selected ones, as what a site runs is known from its last check',
+                'mihratsiia-core',
+            ),
+            $extension,
+            $address,
+        );
+    }
+
+    /**
+     * @param string $address the address of a site that registers
+     *                        the extension, empty where none is known to
+     */
+    private static function registeredOnNoSite(
+        string $extension,
+        string $address,
+    ): string {
+        if ('' === $address) {
+            return sprintf(
+                /* translators: %s: the id of an extension */
+                __(
+                    'no site is known to register extension "%s": correct the id, or check the sites, as what a site registers is known from its last check',
+                    'mihratsiia-core',
+                ),
+                $extension,
+            );
+        }
+
+        return sprintf(
+            /* translators: 1: the id of an extension,
+             * 2: the address of a site */
+            __(
+                'none of the sites selected is known to register extension "%1$s", which is registered on %2$s: select that site, or check the selected ones, as what a site registers is known from its last check',
+                'mihratsiia-core',
+            ),
+            $extension,
+            $address,
+        );
     }
 
     /**

@@ -77,7 +77,8 @@ final readonly class RunRows extends Rows
         'failed_count'  => 'the migrations that failed, or whose undoing did',
         'refusal_count' => 'the extensions and migrations the run refused',
         'is_complete'   => '`no` where a time limit stopped a migrate run'
-            . ' before everything it had to was done, `yes` where none did;'
+            . ' or a rollback before its end,'
+            . ' `yes` where none did;'
             . ' empty for a run of every other kind and for one that did not'
             . ' finish',
         'refusals' => 'the extensions and migrations the run refused, as JSON,'

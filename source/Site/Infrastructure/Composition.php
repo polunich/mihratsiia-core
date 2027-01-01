@@ -69,7 +69,7 @@ final readonly class Composition
     /**
      * the lowest version of the core that may use the tables at this version;
      * an upgrade that changes what older code reads or writes raises it
-     * to the release that brings the upgrade (`Schema`),
+     * to the major version that brings the upgrade (`Schema`),
      * the first pre-release of it where one came before
      */
     private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.1';

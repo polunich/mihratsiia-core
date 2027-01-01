@@ -264,7 +264,7 @@ final readonly class WpdbSiteDirectory implements SiteDirectory
 
         return new Fragment(
             '`site`.`site_id` = %d',
-            [$this->networks->ownId()->value],
+            [$this->networks->servedId()->value],
         );
     }
 
@@ -287,7 +287,7 @@ final readonly class WpdbSiteDirectory implements SiteDirectory
                 '(SELECT %d AS `blog_id`, %s AS `domain`, \'\' AS `path`,'
                     . ' 0 AS `archived`, 0 AS `spam`, 0 AS `deleted`)'
                     . ' AS `site`',
-                [$this->sites->ownId()->value, $url],
+                [$this->sites->servedId()->value, $url],
             );
         } else {
             $sites = new Fragment('%i AS `site`', [$table]);

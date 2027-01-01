@@ -100,4 +100,16 @@ interface Registrations
         string $digest,
         DateTimeImmutable $moment,
     ): bool;
+
+    /**
+     * those of the extensions that a site of any network of the installation
+     * keeps as one that migrates automatically
+     *
+     * @param list<ExtensionId> $extensionIds
+     *
+     * @return list<ExtensionId> in the order of the bytes of the ids
+     *
+     * @throws DatabaseException
+     */
+    public function automaticAmong(array $extensionIds): array;
 }

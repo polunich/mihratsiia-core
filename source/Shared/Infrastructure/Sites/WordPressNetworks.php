@@ -42,19 +42,19 @@ use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Row;
 final readonly class WordPressNetworks implements Networks
 {
     /**
-     * @param NetworkId $ownId the network wordpress loaded the process
-     *                         for, read as the core boots
+     * @param NetworkId $servedId the network wordpress loaded the process
+     *                            for, read as the core boots
      */
     public function __construct(
-        private NetworkId $ownId,
+        private NetworkId $servedId,
         private Connection $connection,
         private CoreTables $coreTables,
     ) {}
 
     #[Override]
-    public function ownId(): NetworkId
+    public function servedId(): NetworkId
     {
-        return $this->ownId;
+        return $this->servedId;
     }
 
     #[Override]
@@ -64,9 +64,9 @@ final readonly class WordPressNetworks implements Networks
     }
 
     #[Override]
-    public function isOwnOf(SiteId $siteId): bool
+    public function servesNetworkOf(SiteId $siteId): bool
     {
-        return $this->ofSite($siteId)?->equals($this->ownId) ?? false;
+        return $this->ofSite($siteId)?->equals($this->servedId) ?? false;
     }
 
     #[Override]
@@ -74,7 +74,7 @@ final readonly class WordPressNetworks implements Networks
     {
         if (! is_multisite()) {
             return get_current_blog_id() === $siteId->value
-                ? $this->ownId
+                ? $this->servedId
                 : null;
         }
 
@@ -94,7 +94,7 @@ final readonly class WordPressNetworks implements Networks
         $table = $this->coreTables->networks();
 
         if (null === $table) {
-            return [$this->ownId];
+            return [$this->servedId];
         }
 
         return array_map(

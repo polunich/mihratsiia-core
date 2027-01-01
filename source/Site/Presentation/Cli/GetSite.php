@@ -101,7 +101,7 @@ final readonly class GetSite implements Tabular
     public function __invoke(array $args, array $assocArgs): void
     {
         $options = new Options($assocArgs, $this->console);
-        $siteId  = $this->argument->id($args[0] ?? '');
+        $siteId  = $this->argument->id($args[0]);
 
         try {
             $site = $this->site($siteId);

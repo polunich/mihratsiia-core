@@ -52,10 +52,17 @@ final class Registry
      */
     private array $adapters = [];
 
+    /**
+     * @var array<string, Extension> those that switched automatic migration on
+     *                               and whose operator was not asked yet
+     */
+    private array $unasked = [];
+
     private bool $isDiscovered = false;
 
     public function __construct(
         private readonly Discovery $discovery,
+        private readonly AutomaticMigrationPolicy $automaticMigrationPolicy,
     ) {}
 
     /**
@@ -72,6 +79,10 @@ final class Registry
         }
 
         $this->extensions[$extension->id->value] = $extension;
+
+        if ($extension->declarations->isAutomatic) {
+            $this->unasked[$extension->id->value] = $extension;
+        }
     }
 
     /**
@@ -116,7 +127,7 @@ final class Registry
      */
     public function extensions(): array
     {
-        $this->discover();
+        $this->settle();
 
         return RunOrder::of($this->extensions);
     }
@@ -136,7 +147,7 @@ final class Registry
         $extension = $this->find($id);
 
         if (null === $extension) {
-            throw InvalidExtensionException::unknown($id);
+            throw InvalidExtensionException::notRegistered($id);
         }
 
         return $extension;
@@ -155,9 +166,54 @@ final class Registry
      */
     public function find(ExtensionId $id): ?Extension
     {
-        $this->discover();
+        $this->settle();
 
         return $this->extensions[$id->value] ?? null;
+    }
+
+    /**
+     * discovers the extensions, then has the operator decide over each
+     * that switched automatic migration on, once for each
+     *
+     * @throws InvalidExtensionException
+     * @throws ListenerFailedException
+     * @throws LogicException
+     */
+    private function settle(): void
+    {
+        $this->discover();
+
+        while ([] !== $this->unasked) {
+            $this->ask($this->unasked[array_key_first($this->unasked)]);
+        }
+    }
+
+    /**
+     * marked before the operator is asked, so code that reads the registry
+     * as it answers does not have the same question asked again:
+     * it reads the extension as one that waits for an operator.
+     * a question that failed is asked again at the next read
+     *
+     * @throws ListenerFailedException
+     */
+    private function ask(Extension $extension): void
+    {
+        $id = $extension->id->value;
+
+        unset($this->unasked[$id]);
+        $this->extensions[$id] = $extension->withoutAutomaticMigration();
+
+        try {
+            $isAllowed = $this->automaticMigrationPolicy->allows($extension->id);
+        } catch (ListenerFailedException $exception) {
+            $this->unasked[$id] = $extension;
+
+            throw $exception;
+        }
+
+        if ($isAllowed) {
+            $this->extensions[$id] = $extension;
+        }
     }
 
     /**
@@ -174,6 +230,7 @@ final class Registry
 
         $extensions         = $this->extensions;
         $adapters           = $this->adapters;
+        $unasked            = $this->unasked;
         $this->isDiscovered = true;
 
         try {
@@ -181,6 +238,7 @@ final class Registry
         } catch (Throwable $exception) {
             $this->extensions   = $extensions;
             $this->adapters     = $adapters;
+            $this->unasked      = $unasked;
             $this->isDiscovered = false;
 
             throw $exception;

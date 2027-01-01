@@ -26,7 +26,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * a listener of an action the core fires threw. the work ends there,
+ * a listener of an action or a filter the core fires threw.
+ * the work ends there,
  * and the failure is never recorded as what the work came to:
  * the listener is code outside the core.
  * a listener of an event fails after what the event announced was written
@@ -48,8 +49,24 @@ final class ListenerFailedException extends RuntimeException
                 $action,
                 $previous->getMessage(),
             ),
-            0,
-            $previous,
+            previous: $previous,
+        );
+    }
+
+    /**
+     * @internal
+     *
+     * @param Throwable $previous what the listener threw
+     */
+    public static function inFilter(string $filter, Throwable $previous): self
+    {
+        return new self(
+            sprintf(
+                'a listener of the filter %s failed: %s',
+                $filter,
+                $previous->getMessage(),
+            ),
+            previous: $previous,
         );
     }
 }

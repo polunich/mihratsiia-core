@@ -33,7 +33,12 @@ namespace Polunich\Mihratsiia\Core\Migration\Domain\Baselines;
 interface Baseline
 {
     /**
-     * every migration the old runner applied, on each target it applied it on
+     * every migration the old runner applied, on each target it applied it on.
+     * it is asked for all of them each time: by every status, check
+     * and migrate run of a site, until the first migrate run of the network
+     * records them. so reading and holding all of them has to fit
+     * into one request; where the runner kept a table, a `HistoryTable`
+     * in place of this code is read for one site at a time
      *
      * @return iterable<BaselineEntry> an entry of a site that no longer exists
      *                                 is passed over

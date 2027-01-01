@@ -15,11 +15,11 @@ a migration fails by throwing, or by a query it sends through `$wpdb` that fails
 ### `up()`
 
 ```php
-up(Context $context): void
+up(Migration\Domain\Context $context): void
 ```
 
 applies the change to the target the context tells of
 
 parameters:
 
-- `$context`, [`Context`](../writing/context.md)
+- `$context`, [`Migration\Domain\Context`](../writing/migration-domain-context.md)

@@ -31,7 +31,7 @@ use Polunich\Mihratsiia\Core\Shared\Domain\QualifiedName;
  * the words of the reasons a reader may meet, from the modules that tell them:
  * a reason goes to the modules of the namespace of its code (`QualifiedName`),
  * and no other, so two owners may each have a code of one local name.
- * each module words its own codes and no other (`own()` of its wording),
+ * each module words its own codes and no other (`ofModule()` of its wording),
  * the first of the namespace that words a code gives its words, and a code none
  * of them words is worded as the shared kernel words it (`Wording`)
  *
@@ -60,8 +60,8 @@ final readonly class Wordings
     {
         $namespace = QualifiedName::namespaceOf($reason->code);
 
-        foreach ($this->namespaces[$namespace] ?? [] as $own) {
-            $words = $own($reason);
+        foreach ($this->namespaces[$namespace] ?? [] as $ofModule) {
+            $words = $ofModule($reason);
 
             if (null !== $words) {
                 return $words;

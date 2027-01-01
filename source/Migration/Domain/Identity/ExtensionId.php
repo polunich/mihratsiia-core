@@ -72,6 +72,23 @@ final readonly class ExtensionId
         }
     }
 
+    /**
+     * @param list<string> $values
+     *
+     * @return list<self> in the order given
+     *
+     * @throws InvalidArgumentException when a value breaks `RULE`
+     *
+     * @internal
+     */
+    public static function fromValues(array $values): array
+    {
+        return array_map(
+            static fn(string $value): self => new self($value),
+            $values,
+        );
+    }
+
     public function equals(self $other): bool
     {
         return $this->value === $other->value;

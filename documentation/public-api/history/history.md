@@ -71,3 +71,33 @@ throws:
 - [`NotFoundException`](../exceptions/runs-not-found-exception.md): when no run has the id
 - [`DatabaseException`](../exceptions/database-exception.md)
 - [`LockUnavailableException`](../exceptions/lock-unavailable-exception.md)
+
+### `jobCounts()`
+
+```php
+jobCounts(list<int> $jobIds): array<int, RunCounts>
+```
+
+what the runs of each job named came to, summed over its sites, by job id, as the REST API and WP-CLI tell it beside the job; a job none of whose runs finished has none, nor has a check, which makes no run
+
+returns `array<int, `[`RunCounts`](../jobs/run-counts.md)`>`
+
+throws:
+
+- `InvalidArgumentException`: when an id breaks its rule: 1 or more
+- [`DatabaseException`](../exceptions/database-exception.md)
+
+### `jobSiteCounts()`
+
+```php
+jobSiteCounts(int $jobId, list<int> $siteIds): array<int, RunCounts>
+```
+
+what the runs of a job came to on each site named, by site id; a site where none of them finished has none
+
+returns `array<int, `[`RunCounts`](../jobs/run-counts.md)`>`
+
+throws:
+
+- `InvalidArgumentException`: when an id breaks its rule (`SiteId`): 1 or more
+- [`DatabaseException`](../exceptions/database-exception.md)

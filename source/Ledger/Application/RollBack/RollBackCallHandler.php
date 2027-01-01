@@ -67,7 +67,7 @@ final readonly class RollBackCallHandler implements CallHandler
     {
         $report = ($this->rollBack)(
             $call->runId,
-            $call->limits->lockWaitSeconds,
+            $call->limits,
             $call->origin,
             $call->jobId,
         );

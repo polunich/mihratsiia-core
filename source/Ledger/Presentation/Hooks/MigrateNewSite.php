@@ -104,7 +104,7 @@ final readonly class MigrateNewSite
         $siteId = new SiteId((int) $site->blog_id);
 
         try {
-            if (! ($this->networks)()->isOwnOf($siteId)) {
+            if (! ($this->networks)()->servesNetworkOf($siteId)) {
                 return;
             }
 

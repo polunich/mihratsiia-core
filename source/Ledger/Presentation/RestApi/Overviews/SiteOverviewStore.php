@@ -23,7 +23,7 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Overviews;
 
 use Override;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadSiteOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadSiteOverview;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Overviews\SiteOverview;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;

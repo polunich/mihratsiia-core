@@ -25,7 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Status;
 /**
  * a status in counts (`Status::counts()`): the migrations a migrate run
  * would apply, the failed ones among them, the applied ones a migrate run
- * refuses their extension over, and the extensions refused
+ * refuses their extension over, and the extensions and migrations refused
  *
  * @internal
  */

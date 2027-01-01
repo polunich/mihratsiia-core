@@ -29,7 +29,7 @@ use Polunich\Mihratsiia\Core\Site\Domain\UnreachedException;
 
 /**
  * a reason in the words of whoever reads it:
- * why no process of a site served a call (`own()`),
+ * why no process of a site served a call (`ofModule()`),
  * and through `of()` every other reason as the shared kernel words it
  *
  * @internal
@@ -41,7 +41,7 @@ final class Wording
     public static function of(Reason $reason): string
     {
         return new Wordings(
-            [QualifiedName::PLATFORM_NAMESPACE => [self::own(...)]],
+            [QualifiedName::PLATFORM_NAMESPACE => [self::ofModule(...)]],
         )->of(
             $reason,
         );
@@ -50,7 +50,7 @@ final class Wording
     /**
      * the words of a reason this module tells, null for any other
      */
-    public static function own(Reason $reason): ?string
+    public static function ofModule(Reason $reason): ?string
     {
         $address = $reason->text('address');
 

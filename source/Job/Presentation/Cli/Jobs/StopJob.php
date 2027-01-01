@@ -72,7 +72,7 @@ final readonly class StopJob
      */
     public function __invoke(array $args, array $assocArgs): void
     {
-        $jobId = $this->argument->id($args[0] ?? '');
+        $jobId = $this->argument->id($args[0]);
 
         try {
             $job = ($this->stop)()($jobId);

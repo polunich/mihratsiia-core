@@ -25,31 +25,34 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\JobParameters;
 use Closure;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
+use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Parameters\LimitsMember;
 use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Parameters\StartableJobParametersShape;
-use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\PlanNetworkMigrateRun;
-use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PlanNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareNetworkMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareRepair;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Check\CheckParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateNetworkParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairNetworkParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairParameters;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Migrations\NamedExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Filter;
 use Polunich\Mihratsiia\Core\Shared\Presentation\RestApi\DescribedCodec;
-use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\ListCodec;
 use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\NullableCodec;
 use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\ObjectCodec;
 use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\StringCodec;
 
 /**
  * the parameters of each kind of job of the ledger
- * a client of the REST API may start.
+ * a client of the REST API may start,
+ * prepared as the client asks for the job where it may name extensions.
  * a job of the network alone takes no filter of the sites:
- * its plan chooses them as the client asks for the job
+ * they are chosen as the client asks for the job
  *
  * @template P of Parameters<object>
  *
@@ -87,16 +90,18 @@ final readonly class StartableRunJobParametersShape implements
     }
 
     /**
+     * @param Closure(): PrepareMigrateRun $prepare
+     *
      * @return self<MigrateParameters>
      */
-    public static function migrate(): self
+    public static function migrate(Closure $prepare): self
     {
         return new self(
             new RunJobParametersShape(
                 MigrateParameters::KIND,
                 MigrateParameters::class,
                 members: [
-                    'extensionIds' => self::extensionIdsCodec(
+                    NamedExtensions::NAME => self::extensionIdsCodec(
                         'the extensions a migrate run covers, every extension'
                             . ' a process of each site loads where it is null',
                     ),
@@ -104,23 +109,24 @@ final readonly class StartableRunJobParametersShape implements
                 ],
                 toMembers: self::migrateMembers(...),
             ),
-            self::migrateParameters(...),
+            static fn(array $members, ?Filter $siteFilter): MigrateParameters
+                => self::migrateParameters($prepare(), $members, $siteFilter),
         );
     }
 
     /**
-     * @param Closure(): PlanNetworkMigrateRun $plan
+     * @param Closure(): PrepareNetworkMigrateRun $prepare
      *
      * @return self<MigrateNetworkParameters>
      */
-    public static function migrateNetwork(Closure $plan): self
+    public static function migrateNetwork(Closure $prepare): self
     {
         return new self(
             new RunJobParametersShape(
                 MigrateNetworkParameters::KIND,
                 MigrateNetworkParameters::class,
                 members: [
-                    'extensionIds' => self::extensionIdsCodec(
+                    NamedExtensions::NAME => self::extensionIdsCodec(
                         'the extensions a migrate run of the network covers,'
                             . ' every extension a site registers'
                             . ' where it is null',
@@ -130,22 +136,24 @@ final readonly class StartableRunJobParametersShape implements
                 toMembers: self::migrateMembers(...),
             ),
             static fn(array $members): MigrateNetworkParameters
-                => self::migrateNetworkParameters($plan(), $members),
+                => self::migrateNetworkParameters($prepare(), $members),
             takesSiteFilter: false,
         );
     }
 
     /**
+     * @param Closure(): PrepareRepair $prepare
+     *
      * @return self<RepairParameters>
      */
-    public static function repair(): self
+    public static function repair(Closure $prepare): self
     {
         return new self(
             new RunJobParametersShape(
                 RepairParameters::KIND,
                 RepairParameters::class,
                 members: [
-                    'extensionIds' => self::extensionIdsCodec(
+                    NamedExtensions::NAME => self::extensionIdsCodec(
                         'the extensions a repair covers, every extension'
                             . ' a process of each site loads where it is null',
                     ),
@@ -154,23 +162,24 @@ final readonly class StartableRunJobParametersShape implements
                 ],
                 toMembers: self::repairMembers(...),
             ),
-            self::repairParameters(...),
+            static fn(array $members, ?Filter $siteFilter): RepairParameters
+                => self::repairParameters($prepare(), $members, $siteFilter),
         );
     }
 
     /**
-     * @param Closure(): PlanNetworkRepair $plan
+     * @param Closure(): PrepareNetworkRepair $prepare
      *
      * @return self<RepairNetworkParameters>
      */
-    public static function repairNetwork(Closure $plan): self
+    public static function repairNetwork(Closure $prepare): self
     {
         return new self(
             new RunJobParametersShape(
                 RepairNetworkParameters::KIND,
                 RepairNetworkParameters::class,
                 members: [
-                    'extensionIds' => self::extensionIdsCodec(
+                    NamedExtensions::NAME => self::extensionIdsCodec(
                         'the extensions a repair of the network covers,'
                             . ' every extension a site registers'
                             . ' where it is null',
@@ -181,7 +190,7 @@ final readonly class StartableRunJobParametersShape implements
                 toMembers: self::repairMembers(...),
             ),
             static fn(array $members): RepairNetworkParameters
-                => self::repairNetworkParameters($plan(), $members),
+                => self::repairNetworkParameters($prepare(), $members),
             takesSiteFilter: false,
         );
     }
@@ -193,21 +202,26 @@ final readonly class StartableRunJobParametersShape implements
         MigrateParameters|MigrateNetworkParameters $parameters,
     ): array {
         return [
-            'extensionIds'     => self::extensionIds($parameters->extensions),
-            LimitsMember::NAME => LimitsMember::write($parameters->limits),
+            NamedExtensions::NAME => NamedExtensions::values($parameters->extensions),
+            LimitsMember::NAME    => LimitsMember::write($parameters->limits),
         ];
     }
 
     /**
      * @param array<int|string, mixed> $members
+     *
+     * @throws InvalidExtensionException
+     * @throws ListenerFailedException
+     * @throws DatabaseException
      */
     private static function migrateParameters(
+        PrepareMigrateRun $prepare,
         array $members,
         ?Filter $siteFilter,
     ): MigrateParameters {
-        return new MigrateParameters(
+        return $prepare(
             $siteFilter,
-            self::extensionIdsOf($members['extensionIds'] ?? null),
+            NamedExtensions::of($members[NamedExtensions::NAME] ?? null),
             LimitsMember::read($members),
         );
     }
@@ -220,11 +234,11 @@ final readonly class StartableRunJobParametersShape implements
      * @throws DatabaseException
      */
     private static function migrateNetworkParameters(
-        PlanNetworkMigrateRun $plan,
+        PrepareNetworkMigrateRun $prepare,
         array $members,
     ): MigrateNetworkParameters {
-        return $plan(
-            self::extensionIdsOf($members['extensionIds'] ?? null),
+        return $prepare(
+            NamedExtensions::of($members[NamedExtensions::NAME] ?? null),
             LimitsMember::read($members),
         );
     }
@@ -236,22 +250,27 @@ final readonly class StartableRunJobParametersShape implements
         RepairParameters|RepairNetworkParameters $parameters,
     ): array {
         return [
-            'extensionIds'     => self::extensionIds($parameters->extensions),
-            'migrationName'    => $parameters->migrationName?->value,
-            LimitsMember::NAME => LimitsMember::write($parameters->limits),
+            NamedExtensions::NAME => NamedExtensions::values($parameters->extensions),
+            'migrationName'       => $parameters->migrationName?->value,
+            LimitsMember::NAME    => LimitsMember::write($parameters->limits),
         ];
     }
 
     /**
      * @param array<int|string, mixed> $members
+     *
+     * @throws InvalidExtensionException
+     * @throws ListenerFailedException
+     * @throws DatabaseException
      */
     private static function repairParameters(
+        PrepareRepair $prepare,
         array $members,
         ?Filter $siteFilter,
     ): RepairParameters {
-        return new RepairParameters(
+        return $prepare(
             $siteFilter,
-            self::extensionIdsOf($members['extensionIds'] ?? null),
+            NamedExtensions::of($members[NamedExtensions::NAME] ?? null),
             self::migrationNameOf($members['migrationName'] ?? null),
             LimitsMember::read($members),
         );
@@ -265,11 +284,11 @@ final readonly class StartableRunJobParametersShape implements
      * @throws DatabaseException
      */
     private static function repairNetworkParameters(
-        PlanNetworkRepair $plan,
+        PrepareNetworkRepair $prepare,
         array $members,
     ): RepairNetworkParameters {
-        return $plan(
-            self::extensionIdsOf($members['extensionIds'] ?? null),
+        return $prepare(
+            NamedExtensions::of($members[NamedExtensions::NAME] ?? null),
             self::migrationNameOf($members['migrationName'] ?? null),
             LimitsMember::read($members),
         );
@@ -319,13 +338,7 @@ final readonly class StartableRunJobParametersShape implements
     ): DescribedCodec {
         return new DescribedCodec(
             new NullableCodec(
-                new ListCodec(
-                    new StringCodec(
-                        1,
-                        ExtensionId::MAXIMUM_LENGTH,
-                        pattern: '^' . ExtensionId::PATTERN . '$',
-                    ),
-                ),
+                NamedExtensions::codec(),
             ),
             $description,
         );
@@ -346,40 +359,6 @@ final readonly class StartableRunJobParametersShape implements
             ),
             'one migration the repair covers, every migration'
                 . ' of the extensions where it is null',
-        );
-    }
-
-    /**
-     * @param list<ExtensionId>|null $extensionIds
-     *
-     * @return list<string>|null
-     */
-    private static function extensionIds(?array $extensionIds): ?array
-    {
-        if (null === $extensionIds) {
-            return null;
-        }
-
-        return array_map(
-            static fn(ExtensionId $extensionId): string => $extensionId->value,
-            $extensionIds,
-        );
-    }
-
-    /**
-     * the ids as the codec read them, each by the rule of an extension id
-     *
-     * @return list<ExtensionId>|null
-     */
-    private static function extensionIdsOf(mixed $members): ?array
-    {
-        if (! is_array($members)) {
-            return null;
-        }
-
-        return array_map(
-            static fn(string $id): ExtensionId => new ExtensionId($id),
-            array_values(array_filter($members, is_string(...))),
         );
     }
 

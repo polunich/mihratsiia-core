@@ -58,18 +58,19 @@ use Polunich\Mihratsiia\Core\Job\Presentation\Cli\Sites\ListJobSites;
 use Polunich\Mihratsiia\Core\Job\Presentation\Hooks\Privacy as JobPrivacy;
 use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobControl;
 use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobRecords;
+use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobStarter;
 use Polunich\Mihratsiia\Core\Job\Presentation\Wording as JobWording;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\AutomaticExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunFields;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntryFields;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Summaries\StatusSummaryFields;
 use Polunich\Mihratsiia\Core\Ledger\Infrastructure\Composition as LedgerComposition;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Extensions\ExtensionArgument;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Extensions\ForgetExtension;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Extensions\HandOverExtension;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\MigrateSites;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\RepairLedger;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrate\MigrateSites;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\CreateMigration;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\ReportPrinter;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\RollBackRun;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\RequireExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\ShowStatus;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\CheckSites;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\GetNetworkOverview;
@@ -77,6 +78,10 @@ use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\GetSiteOverview;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\NetworkOverviewRows;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\SiteOverviewRows;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\StatusSummaryColumns;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Repair\RepairLedger;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\RollBack\RollbackPlanPrinter;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\RollBack\RollBackRun;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\RollBack\RollBackWholeJob;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\GetRun;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\JobCountColumns;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\JobSiteCountColumns;
@@ -84,17 +89,40 @@ use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\ListOutcomes;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\ListRuns;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\RunArgument;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\RunRows;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\CheckSchedule;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\CheckSiteAutomatically;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\MarkChangedSites;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\MigrateNewSite;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\MigrateSiteAutomatically;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\Privacy as LedgerPrivacy;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\ExtensionJobStarter;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\History;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Migrator;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\RollbackControl;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Status\StatusReader;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Wording as LedgerWording;
+use Polunich\Mihratsiia\Core\Migration\Application\Calls\CallAtTarget;
 use Polunich\Mihratsiia\Core\Migration\Domain\Area;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\OwnerKind;
 use Polunich\Mihratsiia\Core\Migration\Infrastructure\Composition as MigrationComposition;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\CreatedFilePrinter;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\ExtensionArgument;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\ExtensionOption;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\RefusalPrinter;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\TargetKindOption;
 use Polunich\Mihratsiia\Core\Migration\Presentation\Wording as MigrationWording;
+use Polunich\Mihratsiia\Core\Seed\Domain\Area as SeedArea;
+use Polunich\Mihratsiia\Core\Seed\Domain\Outcomes\OutcomeFields;
+use Polunich\Mihratsiia\Core\Seed\Domain\Refusals\RefusalFields;
+use Polunich\Mihratsiia\Core\Seed\Infrastructure\Composition as SeedComposition;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\CreateSeed;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\ListSeeds;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\Outcomes\ListOutcomes as ListSeedOutcomes;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\Outcomes\StateOption;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\Refusals\ListRefusals;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\SeedSites;
+use Polunich\Mihratsiia\Core\Seed\Presentation\PublicApi\Seeder;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Wording as SeedWording;
 use Polunich\Mihratsiia\Core\Shared\Application\CurrentUser;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
@@ -158,7 +186,7 @@ final class CompositionRoot
      * against the lowest version of the core its tables keep;
      * a release sets it to its own, in the form of `CoreVersion`
      */
-    public const string VERSION = '1.0.0-rc.2';
+    public const string VERSION = '1.0.0-rc.3';
 
     /**
      * the lowest wordpress the core runs on; the registration
@@ -209,11 +237,19 @@ final class CompositionRoot
 
     private static ?LedgerComposition $ledger = null;
 
+    private static ?SeedComposition $seed = null;
+
     private static ?SiteComposition $site = null;
 
     private static ?JobComposition $job = null;
 
     private static ?Migrator $migrator = null;
+
+    private static ?StatusReader $statusReader = null;
+
+    private static ?RollbackControl $rollbackControl = null;
+
+    private static ?Seeder $seeder = null;
 
     private static ?JobControl $jobControl = null;
 
@@ -243,7 +279,15 @@ final class CompositionRoot
             self::processLimits(...),
             self::logger(),
         );
+        $checkSchedule          = new CheckSchedule();
         $checkSiteAutomatically = new CheckSiteAutomatically(
+            $checkSchedule,
+            new MigrateSiteAutomatically(
+                static fn() => self::shared()->networkLock,
+                static fn() => self::ledger()->prepareAutomaticRun,
+                static fn() => self::job()->startAndPerform,
+                self::processLimits(...),
+            ),
             static fn() => self::ledger()->renewCheck,
             self::siteId(),
             self::logger(),
@@ -251,7 +295,9 @@ final class CompositionRoot
         $markChangedSites = new MarkChangedSites(
             MigrationComposition::siteChangeActions(),
             MigrationComposition::networkChangeActions(),
+            $checkSchedule,
             static fn() => self::ledger()->statusSummaries,
+            static fn() => self::shared()->networks,
             self::logger(),
         );
         $jobPrivacy = new JobPrivacy(
@@ -303,7 +349,7 @@ final class CompositionRoot
         // the notice of a prefixed copy is worded once the languages loaded
         self::atInit(self::followLocale(...));
         self::atInit($prefixedCopies->report(...));
-        self::atInit($checkSiteAutomatically->schedule(...));
+        self::atInit($checkSchedule->scheduleFirst(...));
 
         if (self::isWpCli()) {
             self::addCommands();
@@ -337,14 +383,21 @@ final class CompositionRoot
                 static fn() => self::ledger()->readSiteOverview,
                 static fn() => self::ledger()->readNetworkOverview,
                 static fn() => self::ledger()->readNetworkStatus,
-                static fn() => self::ledger()->planNetworkMigrateRun,
-                static fn() => self::ledger()->planNetworkRepair,
+                static fn() => self::ledger()->prepareMigrateRun,
+                static fn() => self::ledger()->prepareNetworkMigrateRun,
+                static fn() => self::ledger()->prepareRepair,
+                static fn() => self::ledger()->prepareNetworkRepair,
+                static fn() => self::ledger()->readRollbackPlan,
+                static fn() => self::ledger()->readJobRollbackPlan,
                 static fn() => self::job()->start,
                 static fn() => self::job()->performStep,
                 static fn() => self::job()->stop,
                 static fn() => self::job()->delete,
                 static fn() => self::job()->reader,
                 static fn() => self::ledger()->runReader,
+                static fn() => self::seed()->readSeeds,
+                static fn() => self::seed()->readOutcomes,
+                static fn() => self::seed()->readRefusals,
                 self::readCopies(...),
                 WebRequest::limits(...),
             ),
@@ -385,13 +438,14 @@ final class CompositionRoot
     {
         return new Wordings([
             QualifiedName::PLATFORM_NAMESPACE => [
-                JobWording::own(...),
-                SiteWording::own(...),
+                JobWording::ofModule(...),
+                SiteWording::ofModule(...),
             ],
             Area::NAMESPACE_NAME => [
-                LedgerWording::own(...),
-                MigrationWording::own(...),
+                LedgerWording::ofModule(...),
+                MigrationWording::ofModule(...),
             ],
+            SeedArea::NAMESPACE_NAME => [SeedWording::ofModule(...)],
         ]);
     }
 
@@ -401,24 +455,63 @@ final class CompositionRoot
     public static function migrator(): Migrator
     {
         return self::$migrator ??= new Migrator(
-            self::ledger()->readStatus,
-            self::ledger()->gatherStatus,
-            self::ledger()->readSiteOverview,
-            self::ledger()->readNetworkOverview,
-            self::ledger()->readNetworkStatus,
-            self::ledger()->planNetworkMigrateRun,
-            self::ledger()->planNetworkRepair,
-            self::job()->start,
-            self::job()->startAndPerform,
-            self::job()->reader,
-            self::jobRecords(),
-            self::ledger()->hasOutstandingMigrations,
-            self::ledger()->readStatusSummaries,
-            self::ledger()->runReader,
+            self::ledger()->prepareMigrateRun,
+            self::ledger()->prepareNetworkMigrateRun,
+            self::ledger()->prepareRepair,
+            self::ledger()->prepareNetworkRepair,
+            self::migration()->createMigrationFile,
             self::migration()->installedCode,
             self::shared()->sites,
-            self::fields(),
-            self::processLimits(...),
+            self::jobStarter(),
+            self::extensionJobStarter(),
+        );
+    }
+
+    /**
+     * what reads the status of the migrations in this process, built once
+     */
+    public static function statusReader(): StatusReader
+    {
+        return self::$statusReader ??= new StatusReader(
+            self::ledger()->readStatus,
+            self::ledger()->gatherStatus,
+            self::ledger()->readNetworkStatus,
+            self::ledger()->readStatusSummaries,
+            self::ledger()->readNetworkOverview,
+            self::ledger()->readSiteOverview,
+            self::ledger()->hasOutstandingMigrations,
+            self::jobStarter(),
+        );
+    }
+
+    /**
+     * the control of the rollbacks of this process, built once
+     */
+    public static function rollbackControl(): RollbackControl
+    {
+        return self::$rollbackControl ??= new RollbackControl(
+            self::ledger()->planRollback,
+            self::ledger()->readRollbackPlan,
+            self::ledger()->readJobRollbackPlan,
+            self::ledger()->prepareJobRollback,
+            self::jobStarter(),
+            self::extensionJobStarter(),
+        );
+    }
+
+    /**
+     * the seeder of this process, built once
+     */
+    public static function seeder(): Seeder
+    {
+        return self::$seeder ??= new Seeder(
+            self::seed()->readSeeds,
+            self::seed()->prepareSeedRun,
+            self::seed()->readOutcomes,
+            self::seed()->readRefusals,
+            self::seed()->createSeedFile,
+            self::jobStarter(),
+            self::extensionJobStarter(),
         );
     }
 
@@ -444,6 +537,15 @@ final class CompositionRoot
     public static function history(): History
     {
         return self::$history ??= new History(self::ledger()->runReader);
+    }
+
+    /**
+     * what the runs of this process call a migration through:
+     * the guard of its queries and the switch to the site of its target
+     */
+    public static function callAtTarget(): CallAtTarget
+    {
+        return self::migration()->callAtTarget;
     }
 
     /**
@@ -490,12 +592,12 @@ final class CompositionRoot
         string $pluginFile,
         int $lockWaitSeconds,
     ): UninstallReport {
-        $leavingOwner = self::migration()->installedCode->installedOwner(
+        $deletedOwner = self::migration()->installedCode->installedOwner(
             OwnerKind::Plugin,
             $pluginFile,
         );
 
-        if (null === $leavingOwner) {
+        if (null === $deletedOwner) {
             throw new InvalidArgumentException(
                 sprintf('the file "%s" names no plugin installed', $pluginFile),
             );
@@ -521,14 +623,15 @@ final class CompositionRoot
         }
 
         return (self::uninstallTables())(
-            [$leavingOwner],
-            $limits->lockWaitSeconds,
+            deletedOwners: [$deletedOwner],
+            leavingOwners: [],
+            lockWaitSeconds: $limits->lockWaitSeconds,
         );
     }
 
     /**
      * drops every table of the core with no check, each module's,
-     * the ledger's before the jobs its runs reference,
+     * those that reference the jobs before the jobs,
      * and last what they share, the versions of their schemas:
      * `uninstall()` and the command drop them once their check passes
      *
@@ -536,6 +639,7 @@ final class CompositionRoot
      */
     public static function dropTables(): void
     {
+        self::seed()->dropTables();
         self::ledger()->dropTables();
         self::job()->dropTables();
         self::site()->dropTables();
@@ -558,7 +662,12 @@ final class CompositionRoot
             static fn() => self::site()->directory,
             self::wordings()->of(...),
         );
-        $reports         = new ReportPrinter($console, $printer);
+        $reports = new ReportPrinter(
+            $console,
+            $printer,
+            new RefusalPrinter($console, $printer, 'migrations'),
+        );
+        $seedRefusals    = new RefusalPrinter($console, $printer, 'seeds');
         $jobEnd          = new JobEndPrinter($console, $printer);
         $startAndPerform = new StartAndPerformJob(
             static fn() => self::job()->startAndPerform,
@@ -569,16 +678,26 @@ final class CompositionRoot
         );
         $siteDirectory    = static fn() => self::site()->directory;
         $siteFilterOption = new SiteFilterOption(self::fields(), $console);
+        $extensionOption  = new ExtensionOption($console);
         $status           = new ShowStatus(
             static fn() => self::ledger()->gatherStatus,
             static fn() => self::ledger()->readNetworkStatus,
             $sites,
             $siteDirectory,
             $siteFilterOption,
+            $extensionOption,
             new QueryOptions(StatusEntryFields::all(), 'migrations', $console),
             $console,
             $printer,
             $reports,
+        );
+        $requireExtensions = new RequireExtensions(
+            static fn() => self::ledger()->prepareExtensionCheck,
+            static fn() => self::ledger()->requireExtensionSites,
+            static fn() => self::job()->startAndPerform,
+            $siteDirectory,
+            $console,
+            $printer,
         );
         $runReader = static fn() => self::ledger()->runReader;
         $jobRows   = new JobRows(
@@ -601,9 +720,12 @@ final class CompositionRoot
             $printer,
         );
         $jobArgument       = new JobArgument($console);
+        $rollbackPlans     = new RollbackPlanPrinter($console, $reports);
         $siteArgument      = new SiteArgument($console);
         $runArgument       = new RunArgument($console);
         $extensionArgument = new ExtensionArgument($console);
+        $targetKindOption  = new TargetKindOption($console);
+        $createdFiles      = new CreatedFilePrinter($console);
         $conclusionOption  = new ConclusionOption($console);
         $runRows           = new RunRows($printer);
         $siteRows          = new SiteRows(
@@ -641,28 +763,47 @@ final class CompositionRoot
             ),
             MigrateSites::class => new MigrateSites(
                 $startAndPerform,
-                static fn() => self::ledger()->planNetworkMigrateRun,
+                $requireExtensions,
+                static fn() => self::ledger()->prepareMigrateRun,
+                static fn() => self::ledger()->prepareNetworkMigrateRun,
                 $status,
                 $sites,
                 $siteFilterOption,
+                $extensionOption,
                 $console,
                 $printer,
                 $reports,
             ),
             RepairLedger::class => new RepairLedger(
                 $startAndPerform,
-                static fn() => self::ledger()->planNetworkRepair,
+                $requireExtensions,
+                static fn() => self::ledger()->prepareRepair,
+                static fn() => self::ledger()->prepareNetworkRepair,
                 $sites,
                 $siteFilterOption,
+                $extensionOption,
                 $console,
-                $printer,
                 $reports,
             ),
             RollBackRun::class => new RollBackRun(
                 $startAndPerform,
+                static fn() => self::ledger()->planRollback,
                 $sites,
                 $console,
+                $printer,
                 $reports,
+                $rollbackPlans,
+                $runArgument,
+                $jobArgument,
+                new RollBackWholeJob(
+                    $startAndPerform,
+                    static fn() => self::ledger()->readJobRollbackPlan,
+                    static fn() => self::ledger()->prepareJobRollback,
+                    $console,
+                    $printer,
+                    $reports,
+                    $rollbackPlans,
+                ),
             ),
             HandOverExtension::class => new HandOverExtension(
                 $startAndPerform,
@@ -679,6 +820,14 @@ final class CompositionRoot
                 $console,
                 $reports,
                 $extensionArgument,
+            ),
+            CreateMigration::class => new CreateMigration(
+                static fn() => self::migration()->createMigrationFile,
+                $extensionArgument,
+                $targetKindOption,
+                $console,
+                $printer,
+                $createdFiles,
             ),
             ListRuns::class => new ListRuns(
                 $runReader,
@@ -703,6 +852,49 @@ final class CompositionRoot
                     'outcomes',
                     $console,
                 ),
+                $console,
+                $printer,
+            ),
+            ListSeeds::class => new ListSeeds(
+                static fn() => self::seed()->readSeeds,
+                $extensionOption,
+                $seedRefusals,
+                $console,
+                $printer,
+            ),
+            SeedSites::class => new SeedSites(
+                $startAndPerform,
+                $requireExtensions,
+                static fn() => self::seed()->prepareSeedRun,
+                static fn() => self::seed()->environment,
+                $sites,
+                $siteFilterOption,
+                $extensionOption,
+                $console,
+                $printer,
+                $seedRefusals,
+            ),
+            CreateSeed::class => new CreateSeed(
+                static fn() => self::seed()->createSeedFile,
+                $extensionArgument,
+                $targetKindOption,
+                $console,
+                $printer,
+                $createdFiles,
+            ),
+            ListSeedOutcomes::class => new ListSeedOutcomes(
+                static fn() => self::seed()->readOutcomes,
+                $jobArgument,
+                new StateOption($console),
+                new QueryOptions(OutcomeFields::all(), 'outcomes', $console),
+                $console,
+                $printer,
+            ),
+            ListRefusals::class => new ListRefusals(
+                static fn() => self::seed()->readRefusals,
+                $jobArgument,
+                $siteArgument,
+                new QueryOptions(RefusalFields::all(), 'refusals', $console),
                 $console,
                 $printer,
             ),
@@ -766,6 +958,7 @@ final class CompositionRoot
                 self::uninstallTables(...),
                 static fn() => self::ledger()->owners,
                 static fn() => self::shared()->networks,
+                $extensionOption,
                 $console,
                 $printer,
                 $reports,
@@ -898,11 +1091,37 @@ final class CompositionRoot
     {
         return new JobRecords(
             Declaration::jobParameterShapes(
-                static fn() => self::ledger()->planNetworkMigrateRun,
-                static fn() => self::ledger()->planNetworkRepair,
+                static fn() => self::ledger()->prepareMigrateRun,
+                static fn() => self::ledger()->prepareNetworkMigrateRun,
+                static fn() => self::ledger()->prepareRepair,
+                static fn() => self::ledger()->prepareNetworkRepair,
             )->members(...),
             new FilterEncoder(),
         );
+    }
+
+    /**
+     * what starts the jobs code outside the core asks for
+     */
+    private static function jobStarter(): JobStarter
+    {
+        return new JobStarter(
+            self::job()->start,
+            self::job()->startAndPerform,
+            self::job()->reader,
+            self::jobRecords(),
+            self::shared()->sites,
+            self::fields(),
+            self::processLimits(...),
+        );
+    }
+
+    /**
+     * what performs in this process the jobs of the extensions it registers
+     */
+    private static function extensionJobStarter(): ExtensionJobStarter
+    {
+        return new ExtensionJobStarter(self::jobStarter());
     }
 
     private static function uninstallTables(): UninstallTables
@@ -910,6 +1129,7 @@ final class CompositionRoot
         return new UninstallTables(
             self::shared()->installationLock,
             self::ledger()->ownership,
+            new AutomaticExtensions(self::ledger()->registrations),
             self::dropTables(...),
         );
     }
@@ -1139,8 +1359,10 @@ final class CompositionRoot
         return self::$migration ??= new MigrationComposition(
             self::database(),
             self::shared()->connection,
+            self::shared()->coreTables,
             self::shared()->networks,
             self::shared()->sites,
+            self::shared()->clock,
         );
     }
 
@@ -1153,6 +1375,17 @@ final class CompositionRoot
         }
 
         return self::$ledger;
+    }
+
+    private static function seed(): SeedComposition
+    {
+        self::composeModules();
+
+        if (null === self::$seed) {
+            throw new LogicException('the seeds were not composed');
+        }
+
+        return self::$seed;
     }
 
     private static function site(): SiteComposition
@@ -1178,11 +1411,12 @@ final class CompositionRoot
     }
 
     /**
-     * `Site`, `Job` and `Ledger` together, once:
-     * the ledger registers with the sites what serves
-     * and carries its kinds of call, the source of the fields it adds
-     * and what it keeps of a site, and with the jobs its kinds of job,
-     * so no part of either is used before; then every field has a source,
+     * `Site`, `Job`, `Ledger` and `Seed` together, once:
+     * the last two register with the first two, so none is used before.
+     * with the sites they register what serves and carries their kinds of call,
+     * with the jobs their kinds of job, and the ledger adds the source
+     * of its fields of a site and what it keeps of one.
+     * then every field has a source,
      * every class of call served here a codec and every codec a handler,
      * and every kind of job a codec of its parameters
      * and every such codec a kind, or the composition fails
@@ -1209,19 +1443,28 @@ final class CompositionRoot
 
         $job = new JobComposition(self::shared(), $site);
 
-        self::$ledger = new LedgerComposition(
+        $ledger = new LedgerComposition(
             self::shared(),
             self::migration(),
             $site,
             $job,
+        );
+        $seed = new SeedComposition(
+            self::shared(),
+            self::migration(),
+            $site,
+            $job,
+            $ledger,
         );
 
         $site->fieldSources->verify($site->fields);
         $site->codec->verify($site->serveHere);
         $job->parameters->verify($job->kinds);
 
-        self::$job  = $job;
-        self::$site = $site;
+        self::$job    = $job;
+        self::$ledger = $ledger;
+        self::$seed   = $seed;
+        self::$site   = $site;
     }
 
     private static function isWpCli(): bool

@@ -71,19 +71,25 @@ final readonly class RenewCheck
      * (`ReadChangedSite`). a process that does not carry the whole code
      * of the site leaves it: its check would be kept nowhere
      *
+     * @return bool whether it was checked
+     *
      * @throws InvalidExtensionException
      * @throws ListenerFailedException
      * @throws DatabaseException
      */
-    public function ofChangedSite(): void
+    public function ofChangedSite(): bool
     {
         if (
-            $this->summaries->isCreated()
-            && $this->loadedCode->isWhole()
-            && $this->hasSiteChanged()
+            ! $this->summaries->isCreated()
+            || ! $this->loadedCode->isWhole()
+            || ! $this->hasSiteChanged()
         ) {
-            ($this->check)();
+            return false;
         }
+
+        ($this->check)();
+
+        return true;
     }
 
     /**
@@ -91,7 +97,7 @@ final readonly class RenewCheck
      */
     private function hasSiteChanged(): bool
     {
-        $siteId  = $this->sites->ownId();
+        $siteId  = $this->sites->servedId();
         $summary = $this->summaries->load([$siteId])[$siteId->value] ?? null;
 
         return true === $summary?->hasSiteChanged

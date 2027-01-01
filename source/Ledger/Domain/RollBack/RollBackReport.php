@@ -32,8 +32,8 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
 
 /**
- * what a rollback did: an outcome per migration and target it undid or failed
- * to undo, and its refusals
+ * what a rollback did: an outcome per migration and target it undid,
+ * paused at or failed to undo, its refusals, and whether it completed
  *
  * @api
  */
@@ -52,6 +52,7 @@ final readonly class RollBackReport implements Report
         public ?RunId $undoneRunId,
         array $outcomes = [],
         array $refusals = [],
+        private bool $isComplete = true,
     ) {
         $this->outcomes = $outcomes;
         $this->refusals = $refusals;
@@ -67,18 +68,37 @@ final readonly class RollBackReport implements Report
     }
 
     /**
-     * a rollback ignores the time limit: stopping halfway would leave a migrate
-     * run half undone
+     * false when the time limit stopped the rollback before every migration
+     * of the migrate run was undone:
+     * a rollback of the same run goes on with what is left.
+     * a step of the rollback of a whole job is not complete either
+     * while a run of the job is left to undo on its site
      */
     #[Override]
     public function isComplete(): bool
     {
-        return true;
+        return $this->isComplete;
+    }
+
+    /**
+     * the same report where another migrate run is left to undo
+     *
+     * @internal
+     */
+    public function withRunsLeft(): self
+    {
+        return new self(
+            $this->undoneRunId,
+            $this->outcomes,
+            $this->refusals,
+            isComplete: false,
+        );
     }
 
     #[Override]
     public function hasProgressed(): bool
     {
-        return $this->changedCount() > 0;
+        return $this->changedCount() > 0
+            || [] !== $this->outcomesWith(Result::Paused);
     }
 }

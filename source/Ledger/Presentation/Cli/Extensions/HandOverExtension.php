@@ -27,6 +27,7 @@ use Polunich\Mihratsiia\Core\Job\Presentation\Cli\Perform\StartAndPerformJob;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverReport;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\ReportPrinter;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\ExtensionArgument;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Console;
@@ -93,11 +94,11 @@ final readonly class HandOverExtension
     public function __invoke(array $args, array $assocArgs): void
     {
         $options     = new Options($assocArgs, $this->console);
-        $extensionId = $this->argument->id($args[0] ?? '');
+        $extensionId = $this->argument->id($args[0]);
 
         ($this->startAndPerform)(
             new HandOverParameters(
-                ($this->sites)()->ownId(),
+                ($this->sites)()->servedId(),
                 $extensionId,
                 new Limits($options->lockWaitSeconds()),
             ),

@@ -23,7 +23,7 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Overviews;
 
 use Override;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStatusSummaries;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Summaries\ToldSummary;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;

@@ -23,40 +23,22 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters;
 
 use InvalidArgumentException;
+use Polunich\Mihratsiia\Core\Job\Infrastructure\StoredMembers;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Network\NetworkPlan;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
-use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\StoredExtensionIds;
 use UnexpectedValueException;
 
 /**
- * the members the parameters of the ledger's kinds of job share,
- * as the row of a job keeps them: the extensions, the one migration
- * of a repair, the plan of a job of the targets above the sites, the limits,
- * and text, whole numbers and yes or no read strictly
+ * the members that several of the ledger's kinds of job share,
+ * as the row of a job keeps them: the one migration of a repair
+ * and the plan of a job of the targets above the sites
  *
  * @internal
  */
 final class JobParameterMembers
 {
     private function __construct() {}
-
-    /**
-     * @param list<ExtensionId>|null $extensionIds
-     *
-     * @return list<string>|null
-     */
-    public static function extensionIds(?array $extensionIds): ?array
-    {
-        if (null === $extensionIds) {
-            return null;
-        }
-
-        return array_map(
-            static fn(ExtensionId $extensionId): string => $extensionId->value,
-            $extensionIds,
-        );
-    }
 
     /**
      * the plan of a job of the targets above the sites, a site at a time,
@@ -71,51 +53,11 @@ final class JobParameterMembers
         foreach ($plan->extensionsBySite as $siteId => $extensions) {
             $sites[] = [
                 'siteId'       => $siteId,
-                'extensionIds' => array_map(
-                    static fn(ExtensionId $extensionId): string
-                        => $extensionId->value,
-                    $extensions,
-                ),
+                'extensionIds' => StoredExtensionIds::encode($extensions),
             ];
         }
 
         return $sites;
-    }
-
-    /**
-     * @return array{lockWaitSeconds: int, timeLimitSeconds: float|null}
-     */
-    public static function limits(Limits $limits): array
-    {
-        return [
-            'lockWaitSeconds'  => $limits->lockWaitSeconds,
-            'timeLimitSeconds' => $limits->timeLimitSeconds,
-        ];
-    }
-
-    /**
-     * @return list<ExtensionId>|null
-     *
-     * @throws UnexpectedValueException
-     * @throws InvalidArgumentException when an id breaks its rule
-     */
-    public static function extensionIdsOf(mixed $stored): ?array
-    {
-        if (null === $stored) {
-            return null;
-        }
-
-        if (! is_array($stored) || ! array_is_list($stored)) {
-            throw new UnexpectedValueException(
-                'the extensions of a job are no list',
-            );
-        }
-
-        return array_map(
-            static fn(mixed $id): ExtensionId
-                => new ExtensionId(self::text($id)),
-            $stored,
-        );
     }
 
     /**
@@ -130,7 +72,7 @@ final class JobParameterMembers
             return null;
         }
 
-        return new MigrationName(self::text($stored));
+        return new MigrationName(StoredMembers::text($stored));
     }
 
     /**
@@ -153,84 +95,13 @@ final class JobParameterMembers
                 );
             }
 
-            $siteId = self::integer($site['siteId'] ?? null);
+            $siteId = StoredMembers::integer($site['siteId'] ?? null);
 
-            $extensionsBySite[$siteId] = self::extensionIdsOf(
+            $extensionsBySite[$siteId] = StoredExtensionIds::decode(
                 $site['extensionIds'] ?? null,
             ) ?? [];
         }
 
         return new NetworkPlan($extensionsBySite);
-    }
-
-    /**
-     * @throws UnexpectedValueException
-     */
-    public static function limitsOf(mixed $stored): Limits
-    {
-        $lockWait = is_array($stored)
-            ? ($stored['lockWaitSeconds'] ?? null)
-            : null;
-        $timeLimit = is_array($stored)
-            ? ($stored['timeLimitSeconds'] ?? null)
-            : null;
-
-        if (
-            ! is_int($lockWait)
-            || (null !== $timeLimit && ! is_int($timeLimit) && ! is_float(
-                $timeLimit,
-            ))
-        ) {
-            throw new UnexpectedValueException(
-                'the limits of a job are not ones a job keeps',
-            );
-        }
-
-        return new Limits(
-            $lockWait,
-            null === $timeLimit ? null : (float) $timeLimit,
-        );
-    }
-
-    /**
-     * @throws UnexpectedValueException
-     */
-    public static function text(mixed $stored): string
-    {
-        if (! is_string($stored)) {
-            throw new UnexpectedValueException(
-                'a member of the parameters of a job is no text',
-            );
-        }
-
-        return $stored;
-    }
-
-    /**
-     * @throws UnexpectedValueException
-     */
-    public static function integer(mixed $stored): int
-    {
-        if (! is_int($stored)) {
-            throw new UnexpectedValueException(
-                'a member of the parameters of a job is no whole number',
-            );
-        }
-
-        return $stored;
-    }
-
-    /**
-     * @throws UnexpectedValueException
-     */
-    public static function boolean(mixed $stored): bool
-    {
-        if (! is_bool($stored)) {
-            throw new UnexpectedValueException(
-                'a member of the parameters of a job is no true or false',
-            );
-        }
-
-        return $stored;
     }
 }

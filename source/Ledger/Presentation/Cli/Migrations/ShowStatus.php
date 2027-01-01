@@ -34,6 +34,8 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Network\NetworkStatus;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\RegisteredMigration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusPage;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
+use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\ExtensionOption;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
@@ -59,6 +61,7 @@ final readonly class ShowStatus
         'target',
         'state',
         'is_outstanding',
+        'is_automatic',
         'checksum',
         'run_id',
         'start_time',
@@ -66,6 +69,7 @@ final readonly class ShowStatus
         'duration_milliseconds',
         'error',
         'validation_error',
+        'early_dependents',
         'registering_site_id',
     ];
 
@@ -81,6 +85,7 @@ final readonly class ShowStatus
         private Closure $sites,
         private Closure $siteDirectory,
         private SiteFilterOption $siteFilterOption,
+        private ExtensionOption $extensionOption,
         private QueryOptions $queryOptions,
         private Console $console,
         private Printer $printer,
@@ -164,11 +169,16 @@ final readonly class ShowStatus
      * * migration_name: the file name of the migration without `.php`
      * * target: `installation`, `network <id>` or `site <id>`,
      *   what the migration applies to
-     * * state: where the migration stands on the target
+     * * state: where the migration stands on the target;
+     *   `skipped` where its condition does not hold there
      * * is_outstanding: `yes` where a migrate run would apply the migration:
      *   its file is on disk, and it is not applied, as one marked deleted
-     *   whose file is back, or is repeatable and changed since;
-     *   `no` otherwise
+     *   whose file is back, or is repeatable and changed since,
+     *   and its condition holds; `no` otherwise
+     * * is_automatic: `yes` where a site applies the migration
+     *   with no operator asking for it: its extension switched that on,
+     *   the operator left it on, and the extension does not declare
+     *   the migration manual; `no` otherwise
      * * checksum: whether an applied migration still matches its file;
      *   empty while no row froze the checksum, and for an outdated repeatable
      *   migration, which `state` tells
@@ -189,15 +199,20 @@ final readonly class ShowStatus
      * * validation_error: why a migrate run refuses the extension over
      *   the migration and what a repair does about it; empty where the file
      *   of an applied migration is there and unchanged
+     * * early_dependents: the migrations of other extensions
+     *   that were asked to wait for this one and were applied before it,
+     *   on its target or below it, comma-separated,
+     *   each as `<extension id>/<migration name>`; empty where there is none
      * * registering_site_id: the site whose code registers the extension
      *   as the row tells it: the site whose process read the row,
      *   and with `--network-only` the lowest that registers it
-     *   and does not refuse it, one no process of which answered last
+     *   and does not refuse it; a site that is blocked or did not answer
+     *   the last time is taken only where there is no other
      *
      * ## EXIT STATUS
      *
      * * 0: the status of every site the options select was read;
-     *   a warning tells each extension that is refused
+     *   a warning tells each extension and each migration that is refused
      * * 1: the status of a site could not be read, and the rows leave it out,
      *   `--site-filter` is no filter of the sites or comes
      *   with `--all-sites`, `--network-only` comes with either,
@@ -288,7 +303,7 @@ final readonly class ShowStatus
     {
         try {
             return ($this->readNetworkStatus)()(
-                new MigrationOptions($options, $this->console)->extensionIds(),
+                $this->extensionOption->extensionIds($options),
             );
         } catch (
             InvalidExtensionException
@@ -309,8 +324,7 @@ final readonly class ShowStatus
         try {
             return ($this->gatherStatus)()(
                 $this->selection($options)->withExtensions(
-                    new MigrationOptions($options, $this->console)
-                        ->extensionIds(),
+                    $this->extensionOption->extensionIds($options),
                 ),
             );
         } catch (
@@ -333,7 +347,7 @@ final readonly class ShowStatus
     {
         $filter = $this->siteFilterOption->sites(
             $options,
-            ($this->sites)()->ownId(),
+            ($this->sites)()->servedId(),
         );
 
         if (null === $filter) {
@@ -379,6 +393,7 @@ final readonly class ShowStatus
      *     target: string,
      *     state: value-of<State>,
      *     is_outstanding: 'yes'|'no',
+     *     is_automatic: 'yes'|'no',
      *     checksum: value-of<ChecksumState>|'',
      *     run_id: int|null,
      *     start_time: string|null,
@@ -386,6 +401,7 @@ final readonly class ShowStatus
      *     duration_milliseconds: int|null,
      *     error: string|null,
      *     validation_error: string|null,
+     *     early_dependents: string,
      *     registering_site_id: int,
      * }
      */
@@ -400,6 +416,7 @@ final readonly class ShowStatus
             'state'          => $entry->state()->value,
             // words, as a table prints false as an empty cell
             'is_outstanding' => $entry->isOutstanding() ? 'yes' : 'no',
+            'is_automatic'   => $entry->isAutomatic ? 'yes' : 'no',
             'checksum'       => ChecksumState::of($entry)->value ?? '',
             'run_id'         => $entry->runId?->value,
             'start_time'     => $entry->startTime?->format(
@@ -411,7 +428,12 @@ final readonly class ShowStatus
             'duration_milliseconds' => $entry->durationMilliseconds,
             'error'                 => $this->worded($entry->error),
             'validation_error'      => $this->worded($entry->validationError()),
-            'registering_site_id'   => $migration->registeringSiteId->value,
+            'early_dependents'      => implode(', ', array_map(
+                static fn(MigrationId $dependent): string
+                    => $dependent->label(),
+                $entry->earlyDependents,
+            )),
+            'registering_site_id' => $migration->registeringSiteId->value,
         ];
     }
 }

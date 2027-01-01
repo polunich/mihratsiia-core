@@ -38,18 +38,18 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 final readonly class WordPressSites implements Sites
 {
     /**
-     * @param SiteId $ownId the site wordpress loaded the process for:
-     *                      that of the request,
-     *                      or the one WP-CLI's `--url` names
+     * @param SiteId $servedId the site wordpress loaded the process for:
+     *                         that of the request,
+     *                         or the one WP-CLI's `--url` names
      */
     public function __construct(
-        private SiteId $ownId,
+        private SiteId $servedId,
     ) {}
 
     #[Override]
-    public function ownId(): SiteId
+    public function servedId(): SiteId
     {
-        return $this->ownId;
+        return $this->servedId;
     }
 
     #[Override]
@@ -57,17 +57,7 @@ final readonly class WordPressSites implements Sites
     {
         $siteId = new SiteId(get_current_blog_id());
 
-        return $siteId->equals($this->ownId) ? null : $siteId;
-    }
-
-    #[Override]
-    public function exists(SiteId $siteId): bool
-    {
-        if (! is_multisite()) {
-            return $this->ownId->equals($siteId);
-        }
-
-        return null !== get_site($siteId->value);
+        return $siteId->equals($this->servedId) ? null : $siteId;
     }
 
     /**
@@ -81,7 +71,7 @@ final readonly class WordPressSites implements Sites
     public function switchTo(SiteId $siteId, callable $work): mixed
     {
         if (! is_multisite()) {
-            if (! $this->ownId->equals($siteId)) {
+            if (! $this->servedId->equals($siteId)) {
                 throw new InvalidArgumentException(
                     sprintf('a single site has no site %d', $siteId->value),
                 );
@@ -115,7 +105,7 @@ final readonly class WordPressSites implements Sites
     public function switchBack(callable $work): mixed
     {
         if (null !== $this->switchedId()) {
-            return $this->switchTo($this->ownId, $work);
+            return $this->switchTo($this->servedId, $work);
         }
 
         $switchCount = self::switchCount();

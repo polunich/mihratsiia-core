@@ -25,7 +25,6 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database;
 use LogicException;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\WpdbJobs;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\State;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Reports\RunCounts;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Run;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunFields;
@@ -142,7 +141,7 @@ final readonly class WpdbRuns implements Runs
             . ' AND `conclusion` IS NULL AND `changed_count` IS NULL'
             . ' AND `failed_count` IS NULL AND `refusal_count` IS NULL)),'
             . ' CONSTRAINT %i CHECK (`is_complete` IS NULL'
-            . " OR `kind` = 'migrate'),"
+            . " OR `kind` IN ('migrate', 'rollback')),"
             . " CONSTRAINT %i CHECK ((`kind` = 'rollback')"
             . ' = (`undone_run_id` IS NOT NULL)),'
             . ' CONSTRAINT %i CHECK (`refusals` IS NULL'
@@ -160,6 +159,39 @@ final readonly class WpdbRuns implements Runs
                 $connection->tableName(self::NAME),
             ],
         );
+    }
+
+    /**
+     * the upgrade that lets a rollback tell whether it was complete:
+     * one that finished before the upgrade was,
+     * since no time limit stopped it.
+     * a table that is not there is left so
+     *
+     * @throws DatabaseException
+     */
+    public static function tellCompletenessOfRollbacks(
+        Connection $connection,
+    ): void {
+        $name = $connection->tableName(self::NAME);
+
+        if (! $connection->hasTable($name)) {
+            return;
+        }
+
+        $check = $connection->checkName('mihratsiia_run_completeness');
+
+        $connection->write($connection->prepare(new Fragment(
+            'ALTER TABLE %i DROP CONSTRAINT %i,'
+                . ' ADD CONSTRAINT %i CHECK (`is_complete` IS NULL'
+                . " OR `kind` IN ('migrate', 'rollback'))",
+            [$name, $check, $check],
+        )));
+        $connection->write($connection->prepare(new Fragment(
+            'UPDATE %i SET `is_complete` = 1'
+                . ' WHERE `kind` = %s AND `state` = %s'
+                . ' AND `is_complete` IS NULL',
+            [$name, RunKind::RollBack->value, RunState::Finished->value],
+        )));
     }
 
     public function name(): string
@@ -188,7 +220,7 @@ final readonly class WpdbRuns implements Runs
 
         return $this->highest(new Fragment(
             'SELECT MAX(`id`) FROM %i WHERE `network_id` = %d',
-            [$this->name(), $this->networks->ownId()->value],
+            [$this->name(), $this->networks->servedId()->value],
         ));
     }
 
@@ -206,16 +238,14 @@ final readonly class WpdbRuns implements Runs
                 ' ',
                 new Fragment(
                     'SELECT MAX(`run`.`id`) FROM %i AS `entry`'
-                        . ' JOIN %i AS `run` ON `run`.`id` = `entry`.`run_id`'
-                        . ' WHERE `entry`.`state` IN (%s, %s)'
-                        . ' AND `entry`.`migration_name` NOT LIKE %s'
+                        . ' JOIN %i AS `run`'
+                        . ' ON `run`.`id` = `entry`.`applying_run_id`'
+                        . ' WHERE `entry`.`migration_name` NOT LIKE %s'
                         . ' AND `entry`.`extension_id` IN ('
                         . Connection::placeholders($extensionIds) . ') AND',
                     [
                         $this->connection->tableName(WpdbEntries::NAME),
                         $this->name(),
-                        State::Applied->value,
-                        State::RollingBack->value,
                         $this->connection->startingWith($excludedPrefix),
                         ...array_map(
                             static fn(ExtensionId $id): string => $id->value,
@@ -234,6 +264,33 @@ final readonly class WpdbRuns implements Runs
         return Row::read(
             self::NAME,
             static fn(): RunId => new RunId((int) $last),
+        );
+    }
+
+    #[Override]
+    public function undoneId(JobId $jobId, SiteId $siteId): ?RunId
+    {
+        if (! $this->schema->bringUpForReading()) {
+            return null;
+        }
+
+        $undone = $this->connection->value(
+            $this->connection->prepare(new Fragment(
+                'SELECT `undone_run_id` FROM %i'
+                    . ' WHERE `job_id` = %d AND `site_id` = %d'
+                    . ' AND `undone_run_id` IS NOT NULL'
+                    . ' ORDER BY `id` DESC LIMIT 1',
+                [$this->name(), $jobId->value, $siteId->value],
+            )),
+        );
+
+        if (null === $undone) {
+            return null;
+        }
+
+        return Row::read(
+            self::NAME,
+            static fn(): RunId => new RunId((int) $undone),
         );
     }
 
@@ -429,19 +486,18 @@ final readonly class WpdbRuns implements Runs
             return [];
         }
 
-        $values = self::jobIdValues($jobIds);
-        $rows   = $this->connection->rows($this->connection->prepare(
+        $values  = self::jobIdValues($jobIds);
+        $entries = $this->connection->tableName(WpdbEntries::NAME);
+        $rows    = $this->connection->rows($this->connection->prepare(
             new Fragment(
                 'SELECT `job_id`, COUNT(*) AS `run_count` FROM %i AS `runs`'
                     . ' WHERE `job_id` IN (' . Connection::placeholders($values)
-                    . ') AND EXISTS (SELECT 1 FROM %i AS `entries`'
+                    . ') AND (EXISTS (SELECT 1 FROM %i AS `entries`'
                     . ' WHERE `entries`.`run_id` = `runs`.`id`)'
+                    . ' OR EXISTS (SELECT 1 FROM %i AS `entries`'
+                    . ' WHERE `entries`.`applying_run_id` = `runs`.`id`))'
                     . ' GROUP BY `job_id` ORDER BY `job_id`',
-                [
-                    $this->name(),
-                    ...$values,
-                    $this->connection->tableName(WpdbEntries::NAME),
-                ],
+                [$this->name(), ...$values, $entries, $entries],
             ),
         ));
         $counts = [];
@@ -466,7 +522,8 @@ final readonly class WpdbRuns implements Runs
         $rows = $this->connection->rows($this->connection->prepare(
             new Fragment(
                 'SELECT `undone`.`job_id`, `undoing`.`job_id` AS'
-                    . ' `undoing_job_id`, COUNT(*) AS `run_count`'
+                    . ' `undoing_job_id`,'
+                    . ' COUNT(DISTINCT `undone`.`id`) AS `run_count`'
                     . ' FROM %i AS `undone` JOIN %i AS `undoing`'
                     . ' ON `undoing`.`undone_run_id` = `undone`.`id`'
                     . ' WHERE `undone`.`job_id` IN (' . $placeholders . ')'
@@ -604,7 +661,7 @@ final readonly class WpdbRuns implements Runs
     {
         $reason = new Reason(Runs::REFUSALS_LEFT_OUT, ['count' => $count]);
 
-        return self::storedRefusal(new Refusal('', $reason));
+        return self::storedRefusal(Refusal::ofRun($reason));
     }
 
     /**
@@ -654,7 +711,7 @@ final readonly class WpdbRuns implements Runs
             throw JsonColumn::unreadable('refusals');
         }
 
-        return new Refusal($stored['subject'], $reason, $targetKinds);
+        return Refusal::ofSubject($stored['subject'], $reason, $targetKinds);
     }
 
     /**

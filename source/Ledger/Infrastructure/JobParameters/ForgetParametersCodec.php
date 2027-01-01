@@ -25,6 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\ParametersCodec;
+use Polunich\Mihratsiia\Core\Job\Infrastructure\StoredMembers;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetParameters;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Owner;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\OwnerKind;
@@ -66,7 +67,7 @@ final readonly class ForgetParametersCodec implements ParametersCodec
             'siteId'       => $parameters->siteId->value,
             'extensionId'  => $parameters->extensionId->value,
             'leavingOwner' => self::storedLeavingOwner($owner),
-            'limits'       => JobParameterMembers::limits($parameters->limits),
+            'limits'       => StoredMembers::limits($parameters->limits),
         ];
     }
 
@@ -76,12 +77,12 @@ final readonly class ForgetParametersCodec implements ParametersCodec
         ?Filter $siteFilter,
     ): ForgetParameters {
         return new ForgetParameters(
-            new SiteId(JobParameterMembers::integer($stored['siteId'] ?? null)),
+            new SiteId(StoredMembers::integer($stored['siteId'] ?? null)),
             new ExtensionId(
-                JobParameterMembers::text($stored['extensionId'] ?? null),
+                StoredMembers::text($stored['extensionId'] ?? null),
             ),
             self::leavingOwner($stored['leavingOwner'] ?? null),
-            JobParameterMembers::limitsOf($stored['limits'] ?? null),
+            StoredMembers::limitsOf($stored['limits'] ?? null),
         );
     }
 
@@ -112,12 +113,12 @@ final readonly class ForgetParametersCodec implements ParametersCodec
         }
 
         $kind = OwnerKind::tryFrom(
-            JobParameterMembers::text(
+            StoredMembers::text(
                 is_array($stored) ? ($stored['kind'] ?? null) : null,
             ),
         );
         $location = base64_decode(
-            JobParameterMembers::text(
+            StoredMembers::text(
                 is_array($stored) ? ($stored['location'] ?? null) : null,
             ),
             true,

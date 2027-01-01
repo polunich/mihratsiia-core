@@ -22,11 +22,14 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Status;
 
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\FindEarlyDependents;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\RunWalk;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Application\Refusals\HeldBackKinds;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entry;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\RecordedRows;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\Selection;
@@ -35,11 +38,11 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Status;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Presences;
-use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableMigrations;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
+use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Trigger;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 
@@ -49,9 +52,12 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
  * read-only and lenient: it takes no lock,
  * creates no ledger and reports what it cannot read in place of failing,
  * so a fresh or a broken installation can still be looked at.
- * an extension refused over an applied migration,
- * or over one it runs after, keeps its migrations in the status;
+ * an extension refused over an applied migration, over a removed one
+ * or over an extension it runs after, keeps its migrations in the status;
  * a refusal that holds no migration of the selection back is not told.
+ * what the run would take is supposed target by target (`SupposedRun`),
+ * so a migration that waits for one of another extension
+ * is told as the run would leave it.
  * it reads the sites this process serves (`ServedSites`),
  * the ones a migrate run of it would apply.
  * it hashes every applied file, a cost no ordinary request should pay
@@ -64,11 +70,19 @@ final readonly class ReadStatus
         private RefusedExtensions $refusedExtensions,
         private Presences $presences,
         private Entries $entries,
+        private ReadTargetStatus $readTargetStatus,
+        private StartRunWalk $startRunWalk,
+        private FindEarlyDependents $findEarlyDependents,
         private Sites $sites,
         private Networks $networks,
     ) {}
 
     /**
+     * @param Trigger|null $trigger what makes the supposed run start
+     *                              where nobody asks for it:
+     *                              it takes nothing of what it leaves
+     *                              to an operator
+     *
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly, or extensions run
      *                                   after each other in a cycle
@@ -76,11 +90,14 @@ final readonly class ReadStatus
      *                                 while it registers
      * @throws DatabaseException
      */
-    public function __invoke(Selection $selection): Status
-    {
+    public function __invoke(
+        Selection $selection,
+        ?Trigger $trigger = null,
+    ): Status {
         return $this->among(
             $selection,
             $this->refusedExtensions->among($selection->extensions),
+            $trigger,
         );
     }
 
@@ -91,119 +108,176 @@ final readonly class ReadStatus
      * @param SelectedExtensions $extensions the extensions of the selection,
      *                                       as `RefusedExtensions::among()`
      *                                       gives them
+     * @param Trigger|null $trigger as `__invoke()` takes it
      *
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
+     * @throws ListenerFailedException when the code fails otherwise
+     *                                 while it registers
      * @throws DatabaseException
      */
     public function among(
         Selection $selection,
         SelectedExtensions $extensions,
+        ?Trigger $trigger = null,
     ): Status {
-        $rows     = new RecordedRows($this->entries, $extensions->declared);
+        $rows = new KnownRows(
+            new RecordedRows($this->entries, $extensions->declared),
+        );
+        $run = new SupposedRun(
+            $this->readTargetStatus,
+            $rows,
+            $extensions->registered,
+        );
         $heldBack = new HeldBackKinds($extensions, $this->presences);
         $served   = ServedSites::of($selection, $this->sites, $this->networks);
-        $entries  = [];
-        $targets  = [
-            ...($selection->includesNetwork
-                ? Target::aboveSites($this->networks->ownId())
-                : []),
-            ...array_map(Target::site(...), $served->siteIds),
-        ];
+        $targets  = $selection->targets($this->networks->servedId(), $served);
+        $walk     = ($this->startRunWalk)(
+            $run,
+            $extensions,
+            $rows,
+            $targets,
+            LeftToOperator::byRunOf($trigger),
+        );
+        $entries = [];
+
+        if (! $selection->includesNetwork) {
+            $this->supposeAboveSites($extensions, $rows, $walk, $targets);
+        }
 
         foreach ($targets as $target) {
-            $recorded = $this->recordedAt($target, $extensions->listed, $rows);
+            $active = $extensions->listed->activeOn(
+                $target,
+                $this->presences,
+            );
+            $recorded = $rows->at($target, $active->ids());
 
             $heldBack->visit($target, $recorded);
-            array_push(
-                $entries,
-                ...self::entriesAt($target, $extensions->listed, $recorded),
+
+            $runnable = $active->without($extensions->refused);
+            $refused  = [];
+
+            if ($target->isSite()) {
+                $refused = $this->refusedExtensions->ofSite(
+                    $target->siteId,
+                    $runnable,
+                    $recorded,
+                );
+
+                $heldBack->refuseOn($target, $refused, $recorded);
+            }
+
+            $statuses = ($this->readTargetStatus)(
+                $target,
+                $active->without($extensions->linked),
+                $recorded,
             );
+
+            foreach ($statuses as $status) {
+                $status = $this->withEarlyDependents(
+                    $status,
+                    $extensions,
+                    $rows,
+                );
+                $entries[] = $status;
+
+                $run->know($status);
+            }
+
+            $walk->over($target, $runnable->without($refused));
         }
 
         return new Status(
             $entries,
-            [...$heldBack->toldRefusals(), ...$served->refusals],
+            [
+                ...$heldBack->toldRefusals($walk->waitedFor()),
+                ...$walk->refusalsOn($targets),
+                ...$served->refusals,
+            ],
+            $run->takenOn($targets),
         );
     }
 
     /**
-     * the rows on the target of the extensions active there
-     *
-     * @param array<string, AvailableMigrations> $availableMigrations
-     *
-     * @return array<string, array<string, Entry>> by the id of each extension
-     *                                             active there, in run order,
-     *                                             then by migration name
+     * the status with the migrations that did not wait for its own,
+     * where a run applies that one or has applied it
      *
      * @throws DatabaseException
      */
-    private function recordedAt(
-        Target $target,
-        array $availableMigrations,
-        RecordedRows $rows,
-    ): array {
-        $presences = $this->presences;
-        $active    = array_filter(
-            $availableMigrations,
-            static fn(AvailableMigrations $migrations): bool
-                => $migrations->extension->isActiveOn($target, $presences),
-        );
+    private function withEarlyDependents(
+        StatusEntry $status,
+        SelectedExtensions $extensions,
+        KnownRows $rows,
+    ): StatusEntry {
+        if ($status->hasUnmetCondition) {
+            return $status;
+        }
 
-        $recorded = $rows->at(
-            $target,
-            array_map(
-                static fn(AvailableMigrations $migrations): ExtensionId
-                    => $migrations->extension->id,
-                array_values($active),
+        $id = $status->id->migrationId->extensionId->value;
+
+        return $status->withEarlyDependents(
+            ($this->findEarlyDependents)(
+                $extensions->registered[$id],
+                $status->id,
+                $rows->row($status->id),
             ),
-        );
-
-        return array_replace(
-            array_fill_keys(array_keys($active), []),
-            $recorded,
         );
     }
 
     /**
-     * the status of each migration of the extensions active on the target,
-     * with each row of theirs whose file is gone
+     * supposes what a run takes above the sites where the status reads
+     * sites alone: their migrations may wait for one of those.
+     * nothing above is read where no migration waits for another,
+     * or no site has one to consider
      *
-     * @param array<string, AvailableMigrations> $availableMigrations
-     * @param array<string, array<string, Entry>> $recorded as `recordedAt()`
-     *                                                      gives the rows
+     * @param list<Target> $sites
      *
-     * @return list<StatusEntry>
+     * @throws DatabaseException
+     * @throws InvalidExtensionException
+     * @throws ListenerFailedException
      */
-    private static function entriesAt(
-        Target $target,
-        array $availableMigrations,
-        array $recorded,
-    ): array {
-        $entries = [];
+    private function supposeAboveSites(
+        SelectedExtensions $extensions,
+        KnownRows $rows,
+        RunWalk $walk,
+        array $sites,
+    ): void {
+        $runnable = $extensions->runnable();
 
-        foreach ($recorded as $id => $extensionRows) {
-            $migrations = $availableMigrations[$id];
+        if (
+            $extensions->dependencies->isEmpty()
+            || ! $this->considersAny($runnable, $rows, $sites)
+        ) {
+            return;
+        }
 
-            foreach ($migrations->files($target->kind()) as $file) {
-                $entries[] = StatusEntry::of(
-                    new EntryId($file->id(), $target),
-                    $file,
-                    $extensionRows[$file->name->value] ?? null,
-                );
+        foreach (Target::aboveSites($this->networks->servedId()) as $target) {
+            $walk->over($target, $runnable);
+        }
+    }
 
-                unset($extensionRows[$file->name->value]);
-            }
+    /**
+     * whether a run considers a migration of the extensions on a target
+     *
+     * @param list<Target> $targets
+     *
+     * @throws DatabaseException
+     */
+    private function considersAny(
+        AvailableExtensions $extensions,
+        KnownRows $rows,
+        array $targets,
+    ): bool {
+        foreach ($targets as $target) {
+            $active = $extensions->activeOn($target, $this->presences);
 
-            foreach ($extensionRows as $entry) {
-                if (
-                    null === $migrations->file(
-                        $entry->id->migrationId->migrationName,
-                    )
-                ) {
-                    $entries[] = StatusEntry::of($entry->id, null, $entry);
+            foreach ($active as $migrations) {
+                if ([] !== $rows->considered($migrations, $target)) {
+                    return true;
                 }
             }
         }
 
-        return $entries;
+        return false;
     }
 }

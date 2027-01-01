@@ -24,7 +24,6 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Status;
 
 use Closure;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\State;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Query;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\QueryableList;
@@ -41,10 +40,16 @@ final readonly class Status
     /**
      * @param list<StatusEntry> $entries
      * @param list<Refusal> $refusals
+     * @param list<StatusEntry> $taken the migrations a run would take,
+     *                                 to apply or to skip, in its order:
+     *                                 those of the entries that nothing
+     *                                 holds back, with those of extensions
+     *                                 not selected that they wait for
      */
     public function __construct(
         public array $entries,
         public array $refusals,
+        public array $taken = [],
     ) {}
 
     /**
@@ -67,24 +72,13 @@ final readonly class Status
         return new StatusPage(
             $entries->find($query)->map($registered),
             $this->refusals,
-        );
-    }
-
-    /**
-     * whether the status tells why the extension is refused
-     */
-    public function refuses(ExtensionId $extensionId): bool
-    {
-        return array_any(
-            $this->refusals,
-            static fn(Refusal $refusal): bool
-                => $extensionId->value === $refusal->subject,
+            array_map($registered, $this->plannedEntries()),
         );
     }
 
     /**
      * how many entries are outstanding, failed and invalid,
-     * and how many extensions are refused
+     * and how many extensions and migrations are refused
      */
     public function counts(): StatusCounts
     {
@@ -108,6 +102,59 @@ final readonly class Status
             array_filter(
                 $this->entries,
                 static fn(StatusEntry $entry): bool => $entry->isOutstanding(),
+            ),
+        );
+    }
+
+    /**
+     * the migrations a run would apply
+     *
+     * @return list<StatusEntry> in the order of the run
+     */
+    public function plannedEntries(): array
+    {
+        return array_values(
+            array_filter(
+                $this->taken,
+                static fn(StatusEntry $entry): bool => $entry->isOutstanding(),
+            ),
+        );
+    }
+
+    /**
+     * outstanding entries that a run leaves behind a refusal
+     *
+     * @return list<StatusEntry>
+     */
+    public function heldBackEntries(): array
+    {
+        $taken = [];
+
+        foreach ($this->taken as $entry) {
+            $taken[$entry->id->key()] = true;
+        }
+
+        return array_values(
+            array_filter(
+                $this->outstandingEntries(),
+                static fn(StatusEntry $entry): bool
+                    => ! isset($taken[$entry->id->key()]),
+            ),
+        );
+    }
+
+    /**
+     * entries a migrate run would apply or skip once nothing refuses
+     * their extension (`StatusEntry::isConsidered()`)
+     *
+     * @return list<StatusEntry>
+     */
+    public function consideredEntries(): array
+    {
+        return array_values(
+            array_filter(
+                $this->entries,
+                static fn(StatusEntry $entry): bool => $entry->isConsidered(),
             ),
         );
     }

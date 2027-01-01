@@ -24,7 +24,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Overviews;
 
 use Closure;
 use Override;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadNetworkOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadNetworkOverview;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;

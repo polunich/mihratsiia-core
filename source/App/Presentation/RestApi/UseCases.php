@@ -29,14 +29,21 @@ use Polunich\Mihratsiia\Core\Job\Application\Perform\PerformStep;
 use Polunich\Mihratsiia\Core\Job\Application\Perform\Start;
 use Polunich\Mihratsiia\Core\Job\Application\Perform\Stop;
 use Polunich\Mihratsiia\Core\Job\Application\Read\Reader;
-use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\PlanNetworkMigrateRun;
-use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PlanNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareNetworkMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Job\ReadJobRollbackPlan;
+use Polunich\Mihratsiia\Core\Ledger\Application\RollBack\Plan\ReadRollbackPlan;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunReader;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\GatherStatus;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadNetworkOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadNetworkOverview;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Overviews\ReadSiteOverview;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadNetworkStatus;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadSiteOverview;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Seed\Application\ReadOutcomes;
+use Polunich\Mihratsiia\Core\Seed\Application\ReadRefusals;
+use Polunich\Mihratsiia\Core\Seed\Application\ReadSeeds;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
 use Polunich\Mihratsiia\Core\Site\Domain\SiteDirectory;
 
@@ -55,14 +62,21 @@ final readonly class UseCases
      * @param Closure(): ReadSiteOverview $readSiteOverview
      * @param Closure(): ReadNetworkOverview $readNetworkOverview
      * @param Closure(): ReadNetworkStatus $readNetworkStatus
-     * @param Closure(): PlanNetworkMigrateRun $planNetworkMigrateRun
-     * @param Closure(): PlanNetworkRepair $planNetworkRepair
+     * @param Closure(): PrepareMigrateRun $prepareMigrateRun
+     * @param Closure(): PrepareNetworkMigrateRun $prepareNetworkMigrateRun
+     * @param Closure(): PrepareRepair $prepareRepair
+     * @param Closure(): PrepareNetworkRepair $prepareNetworkRepair
+     * @param Closure(): ReadRollbackPlan $readRollbackPlan
+     * @param Closure(): ReadJobRollbackPlan $readJobRollbackPlan
      * @param Closure(): Start $startJob
      * @param Closure(): PerformStep $performJobStep
      * @param Closure(): Stop $stopJob
      * @param Closure(): Delete $deleteJobs
      * @param Closure(): Reader $readJobs
      * @param Closure(): RunReader $runReader
+     * @param Closure(): ReadSeeds $readSeeds
+     * @param Closure(): ReadOutcomes $readSeedOutcomes
+     * @param Closure(): ReadRefusals $readSeedRefusals
      * @param Closure(): ReadCopies $readCopies
      * @param Closure(): Limits $requestLimits
      */
@@ -73,14 +87,21 @@ final readonly class UseCases
         public Closure $readSiteOverview,
         public Closure $readNetworkOverview,
         public Closure $readNetworkStatus,
-        public Closure $planNetworkMigrateRun,
-        public Closure $planNetworkRepair,
+        public Closure $prepareMigrateRun,
+        public Closure $prepareNetworkMigrateRun,
+        public Closure $prepareRepair,
+        public Closure $prepareNetworkRepair,
+        public Closure $readRollbackPlan,
+        public Closure $readJobRollbackPlan,
         public Closure $startJob,
         public Closure $performJobStep,
         public Closure $stopJob,
         public Closure $deleteJobs,
         public Closure $readJobs,
         public Closure $runReader,
+        public Closure $readSeeds,
+        public Closure $readSeedOutcomes,
+        public Closure $readSeedRefusals,
         public Closure $readCopies,
         public Closure $requestLimits,
     ) {}

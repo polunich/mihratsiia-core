@@ -26,15 +26,21 @@ use Closure;
 use InvalidArgumentException;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Summaries\StatusSummaries;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\NetworkId;
+use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
  * marks the last check of a site stale as wordpress stores other plugins
- * or another theme for it, whoever changes them: the network then tells
- * the counts of the site as old before any process of the site runs.
- * it checks nothing, and creates no table. a failure is logged,
+ * or another theme for it, whoever changes them,
+ * or completes an update of any:
+ * the network then tells the counts of the site as old
+ * before any process of the site runs.
+ * the event that checks the current site becomes due (`CheckSchedule`),
+ * in a process that loads the code anew;
+ * that of any other site keeps its hour.
+ * it checks nothing itself, and creates no table. a failure is logged,
  * and the change goes on
  */
 final readonly class MarkChangedSites
@@ -52,11 +58,14 @@ final readonly class MarkChangedSites
      *                                     of every site of a network,
      *                                     whose id is the last argument of each
      * @param Closure(): StatusSummaries $summaries
+     * @param Closure(): Networks $networks
      */
     public function __construct(
         private array $siteActions,
         private array $networkActions,
+        private CheckSchedule $schedule,
         private Closure $summaries,
+        private Closure $networks,
         private LoggerInterface $logger,
     ) {}
 
@@ -69,6 +78,8 @@ final readonly class MarkChangedSites
         foreach ($this->networkActions as $action) {
             add_action($action, [$this, 'markEverySite'], 10, self::ARGUMENT_COUNT);
         }
+
+        add_action('upgrader_process_complete', [$this, 'markUpdated'], 10, 2);
     }
 
     /**
@@ -78,6 +89,8 @@ final readonly class MarkChangedSites
     public function markSite(): void
     {
         $siteId = get_current_blog_id();
+
+        $this->schedule->makeDue();
 
         try {
             ($this->summaries)()->markChanged(new SiteId($siteId));
@@ -97,12 +110,45 @@ final readonly class MarkChangedSites
     {
         $networkId = array_pop($arguments);
 
+        $this->schedule->makeDue();
+
         try {
             ($this->summaries)()->markEveryChanged(self::networkId($networkId));
         } catch (Throwable $exception) {
             $this->logger->error(
                 'could not mark the check of every site of network {networkId} stale as its plugins changed',
                 ['networkId' => $networkId, 'exception' => $exception],
+            );
+        }
+    }
+
+    /**
+     * marks every site of the installation, whose networks share
+     * the directories of the plugins and the themes:
+     * an update stores no option that names which of them a site runs.
+     * a core or a translation that was updated brings no migration
+     *
+     * @param mixed $upgrader what wordpress updated with, passed first
+     * @param mixed $update what it updated, by `type`
+     */
+    public function markUpdated(mixed $upgrader, mixed $update = null): void
+    {
+        $type = is_array($update) ? $update['type'] ?? null : null;
+
+        if ('plugin' !== $type && 'theme' !== $type) {
+            return;
+        }
+
+        $this->schedule->makeDue();
+
+        try {
+            foreach (($this->networks)()->ids() as $networkId) {
+                ($this->summaries)()->markEveryChanged($networkId);
+            }
+        } catch (Throwable $exception) {
+            $this->logger->error(
+                'could not mark the check of every site stale as a plugin or a theme was updated',
+                ['exception' => $exception],
             );
         }
     }

@@ -25,10 +25,10 @@ namespace Polunich\Mihratsiia\Core\App\Presentation\Cli;
 use Closure;
 use Polunich\Mihratsiia\Core\App\Application\UninstallTables;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Owners;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\MigrationOptions;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\ReportPrinter;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Owner;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\ExtensionOption;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
@@ -54,6 +54,7 @@ final readonly class Uninstall
         private Closure $uninstallTables,
         private Closure $owners,
         private Closure $networks,
+        private ExtensionOption $extensionOption,
         private Console $console,
         private Printer $printer,
         private ReportPrinter $reports,
@@ -65,15 +66,18 @@ final readonly class Uninstall
      * drops the tables of the core, which every network
      * of the installation shares: the ledger of the migrations
      * of every plugin and theme, the history of the runs, the jobs
-     * and the versions of their schemas.
-     * the data the migrations wrote stays as it is.
+     * with what their seeds came to, and the versions of their schemas.
+     * the data the migrations and the seeds wrote stays as it is.
      * it is refused while a plugin, must-use plugin or theme
      * whose migrations the ledger keeps is installed,
      * other than those of the extensions `--extension` names:
      * its code would find the ledger empty and apply its migrations again.
-     * the order is: stop whatever runs `wp mihratsiia migration migrate`
-     * on a schedule, run this command,
-     * then delete the plugins and themes it was told of.
+     * an extension that migrates automatically refuses it though named,
+     * as a visit to a site would apply its migrations again
+     * before its code is gone: delete its plugin or theme first.
+     * the order for the others is:
+     * stop whatever runs `wp mihratsiia migration migrate` on a schedule,
+     * run this command, then delete the plugins and themes it was told of.
      * the tables come back as soon as code of the core uses them again,
      * but not by the check a site makes on its own
      *
@@ -109,8 +113,7 @@ final readonly class Uninstall
     {
         $options       = new Options($assocArgs, $this->console);
         $leavingOwners = $this->leavingOwners(
-            new MigrationOptions($options, $this->console)->extensionIds()
-                ?? [],
+            $this->extensionOption->extensionIds($options) ?? [],
         );
 
         $this->console->confirm(
@@ -120,8 +123,9 @@ final readonly class Uninstall
 
         try {
             $report = ($this->uninstallTables)()(
-                $leavingOwners,
-                $options->lockWaitSeconds(),
+                deletedOwners: [],
+                leavingOwners: $leavingOwners,
+                lockWaitSeconds: $options->lockWaitSeconds(),
             );
         } catch (
             LockHeldException

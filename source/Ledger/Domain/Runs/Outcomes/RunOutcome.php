@@ -36,6 +36,10 @@ final readonly class RunOutcome
 {
     /**
      * @param list<string> $messages the lines the migration logged
+     * @param int|null $targetCount how many targets the run changed
+     *                              where the outcome names none;
+     *                              null where it names one, and where a version
+     *                              of the core that counted none kept it
      */
     public function __construct(
         public RunId $runId,
@@ -45,7 +49,28 @@ final readonly class RunOutcome
         public int $durationMilliseconds = 0,
         public ?Reason $error = null,
         public array $messages = [],
+        public ?int $targetCount = null,
     ) {}
+
+    /**
+     * the outcome of a change of every target that recorded the migration
+     *
+     * @param int $targetCount how many targets it changed
+     */
+    public static function overTargets(
+        RunId $runId,
+        MigrationId $migrationId,
+        Result $result,
+        int $targetCount,
+    ): self {
+        return new self(
+            $runId,
+            $migrationId,
+            null,
+            $result,
+            targetCount: $targetCount,
+        );
+    }
 
     public static function of(RunId $runId, Outcome $outcome): self
     {

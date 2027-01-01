@@ -2,14 +2,14 @@
   "name": "mihratsiia",
   "description": "the commands of the core",
   "details": [
-    "each kind of work has a group of its own, `migration` for the migrations of the plugins and themes, `job` for the jobs that carry that work out, `site` for the sites of the network and what each module keeps of them, `core-copy` for the copies of the core they bundle; `uninstall` drops what the core keeps, all of it at once; `serve` is the command a process of another site answers by, which the core runs itself"
+    "each kind of work has a group of its own, `migration` for the migrations of the plugins and themes, `seed` for the data they fill their tables with, `job` for the jobs that carry that work out, `site` for the sites of the network and what each module keeps of them, `core-copy` for the copies of the core they bundle; `uninstall` drops what the core keeps, all of it at once; `serve` is the command a process of another site answers by, which the core runs itself"
   ],
   "subcommands": [
     {
       "name": "migration",
-      "description": "applies and inspects the database migrations of installed plugins and themes",
+      "description": "applies, inspects and creates the database migrations of plugins and themes",
       "details": [
-        "a process works for the network and for its own site, the one `--url` names: a site migration runs where the code of its site is loaded. a migrate run, a check, a repair, a rollback, a hand-over and a forget are jobs this process performs to their end, recorded in the history with the origin `cli`; `--all-sites` makes the job cover every site WordPress does not block, as `is_blocked` of `wp mihratsiia site list` tells, and `--network-only` makes a migrate run or a repair cover the installation and the network alone, through the sites that register their migrations. a site WordPress blocks, archived, spam or deleted, is served where `--url` or `--site-filter` names it. each other site is served by a process of its own, one after another, as `wp core update-db --network` does. this process prints what each site did"
+        "a process works for the network and for its own site, the one `--url` names: a site migration runs where the code of its site is loaded. a migrate run, a check, a repair, a rollback, a hand-over and a forget are jobs this process performs to their end, recorded in the history with the origin `cli`; `--all-sites` makes the job cover every site WordPress does not block, as `is_blocked` of `wp mihratsiia site list` tells, and `--network-only` makes a migrate run or a repair cover the installation and the network alone, through the sites that register their migrations. a site WordPress blocks, archived, spam or deleted, is served where `--url` or `--site-filter` names it. each other site is served by a process of its own, one after another, as `wp core update-db --network` does. this process prints what each site did. creating a migration writes its file and is no job"
       ],
       "subcommands": [
         {
@@ -131,7 +131,7 @@
                 },
                 {
                   "name": "state",
-                  "description": "where the migration stands on the target",
+                  "description": "where the migration stands on the target; `skipped` where its condition does not hold there",
                   "type": "string",
                   "values": [
                     "pending",
@@ -139,10 +139,13 @@
                     "paused",
                     "applied",
                     "rolling back",
+                    "rolled back",
                     "failed",
                     "deleted",
+                    "replaced",
                     "baseline",
                     "outdated",
+                    "skipped",
                     "missing"
                   ],
                   "isNullable": false,
@@ -154,16 +157,35 @@
                     "paused",
                     "applied",
                     "rolling back",
+                    "rolled back",
                     "failed",
                     "deleted",
+                    "replaced",
                     "baseline",
                     "outdated",
+                    "skipped",
                     "missing"
                   ]
                 },
                 {
                   "name": "is_outstanding",
-                  "description": "`yes` where a migrate run would apply the migration: its file is on disk, and it is not applied, as one marked deleted whose file is back, or is repeatable and changed since; `no` otherwise",
+                  "description": "`yes` where a migrate run would apply the migration: its file is on disk, and it is not applied, as one marked deleted whose file is back, or is repeatable and changed since, and its condition holds; `no` otherwise",
+                  "type": "string",
+                  "values": [
+                    "yes",
+                    "no"
+                  ],
+                  "isNullable": false,
+                  "isExhaustive": true,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "yes",
+                    "no"
+                  ]
+                },
+                {
+                  "name": "is_automatic",
+                  "description": "`yes` where a site applies the migration with no operator asking for it: its extension switched that on, the operator left it on, and the extension does not declare the migration manual; `no` otherwise",
                   "type": "string",
                   "values": [
                     "yes",
@@ -256,8 +278,18 @@
                   "writtenValues": null
                 },
                 {
+                  "name": "early_dependents",
+                  "description": "the migrations of other extensions that were asked to wait for this one and were applied before it, on its target or below it, comma-separated, each as `<extension id>/<migration name>`; empty where there is none",
+                  "type": "string",
+                  "values": null,
+                  "isNullable": false,
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
+                },
+                {
                   "name": "registering_site_id",
-                  "description": "the site whose code registers the extension as the row tells it: the site whose process read the row, and with `--network-only` the lowest that registers it and does not refuse it, one no process of which answered last",
+                  "description": "the site whose code registers the extension as the row tells it: the site whose process read the row, and with `--network-only` the lowest that registers it and does not refuse it; a site that is blocked or did not answer the last time is taken only where there is no other",
                   "type": "int",
                   "values": null,
                   "isNullable": false,
@@ -271,7 +303,7 @@
           "exitCodes": [
             {
               "code": 0,
-              "description": "the status of every site the options select was read; a warning tells each extension that is refused"
+              "description": "the status of every site the options select was read; a warning tells each extension and each migration that is refused"
             },
             {
               "code": 1,
@@ -325,7 +357,8 @@
           "description": "applies every outstanding migration",
           "details": [
             "a call of a site that reaches `--time-limit` starts no migration more and pauses a batched one after its step. once the job called every other site, it calls this one again, as long as each call applies a migration or takes a batched one a step further",
-            "`--network-only` applies what is outstanding on the installation and on the network, and nothing of a site: each plugin or theme on the lowest site that registers it and does not refuse it, whichever site that is. a line names each site called, unless it is this one alone"
+            "`--network-only` applies what is outstanding on the installation and on the network, and nothing of a site: each plugin or theme on the lowest site that registers it and does not refuse it, whichever site that is. a line names each site called, unless it is this one alone",
+            "the command applies nothing and fails where none of the sites covered runs an extension that `--extension` names. where their last checks found it on none of them, it checks the sites again before it decides"
           ],
           "synopsis": "[--extension=<ids>] [--all-sites] [--site-filter=<filter>] [--network-only] [--dry-run] [--wait=<seconds>] [--time-limit=<seconds>]",
           "parameters": [
@@ -380,7 +413,7 @@
             },
             {
               "code": 1,
-              "description": "a migration failed, a plugin, a theme or a migration was refused, the lock is held elsewhere, a site was not reached or failed, a call of a site reached the time limit before it applied a migration or took a batched one a step further, the job was stopped, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, or the command could not start: the lines above tell why; with `--dry-run`, a site was not reached, or the command could not start"
+              "description": "a migration failed, a plugin, a theme or a migration was refused, the lock is held elsewhere, a site was not reached or failed, a call of a site reached the time limit before it applied a migration or took a batched one a step further, the job was stopped, an extension `--extension` names runs on none of the sites covered, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, or the command could not start: the lines above tell why; with `--dry-run`, a site was not reached, or the command could not start"
             }
           ],
           "examples": [
@@ -394,8 +427,9 @@
           "name": "repair",
           "description": "makes the ledger agree with the migration files, running no migration",
           "details": [
-            "an applied versioned file that changed gets its checksum realigned; an applied file that is gone is marked deleted; an applied file that cannot be read is refused, and so is a plugin or theme whose extension id the ledger keeps for another one. the rows of sites and networks that no longer exist are forgotten, each told with how many migrations it had. run it only once you know the change needs nothing applied again",
-            "`--network-only` repairs the migrations of the installation and of the network, and nothing of a site, those that no longer exist included: each plugin or theme on the lowest site that registers it, whichever site that is. a line names each site called, unless it is this one alone"
+            "an applied versioned file that changed gets its checksum realigned; an applied file that is gone is marked deleted; an applied file that cannot be read is refused, and so is a plugin or theme whose extension id the ledger keeps for another one. the rows of sites and networks that no longer exist are forgotten, each told with how many migrations it had. a migration is realigned or marked deleted on every target of the network that applied it, whichever site the repair goes through: the site only gives the files, and the line of the migration tells how many targets it changed. run it only once you know the change needs nothing applied again",
+            "`--network-only` repairs the migrations of the installation and of the network, and nothing of a site, those that no longer exist included: each plugin or theme on the lowest site that registers it, whichever site that is. a line names each site called, unless it is this one alone",
+            "the command changes nothing and fails where none of the sites covered registers an extension that `--extension` names. where their last checks found it on none of them, it checks the sites again before it decides"
           ],
           "synopsis": "[<migration>] [--extension=<ids>] [--all-sites] [--site-filter=<filter>] [--network-only] [--wait=<seconds>]",
           "parameters": [
@@ -444,7 +478,7 @@
             },
             {
               "code": 1,
-              "description": "a file that cannot be read, a plugin or a theme was refused, the lock is held elsewhere, a site was not reached or failed, the job was stopped, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, or the command could not start: the lines above tell why"
+              "description": "a file that cannot be read, a plugin or a theme was refused, the lock is held elsewhere, a site was not reached or failed, the job was stopped, an extension `--extension` names is registered on none of the sites covered, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, or the command could not start: the lines above tell why"
             }
           ],
           "examples": [
@@ -457,14 +491,27 @@
           "name": "rollback",
           "description": "rolls back one migrate run: undoes its versioned migrations, newest first",
           "details": [
-            "the next migrate run applies them again; the repeatable migrations the migrate run applied stay applied. refuses to start unless every migration of the migrate run can be undone, its plugin or theme is loaded in this process and is the one the ledger keeps its extension id for, its site loads the plugins and themes of this process, and its file is unchanged",
-            "without `<run>`, it rolls back the latest migrate run that applied a versioned migration of the plugins and themes loaded in this process"
+            "each is `rolled back` from then, and the next migrate run applies it again; the repeatable migrations the migrate run applied stay applied. refuses to start unless every migration of the migrate run can be undone, its plugin or theme is loaded in this process and is the one the ledger keeps its extension id for, its site loads the plugins and themes of this process, and its file is unchanged",
+            "without `<run>`, it rolls back the latest migrate run that applied a versioned migration of the plugins and themes loaded in this process",
+            "with `--job`, it rolls back every migrate run of one job: on each site the job changed, in a process that loads the plugins and themes of that site, and once nothing of it is left on a site, on the network and on the installation. it reads first what each site would undo, and where one refuses or cannot be reached it undoes nothing. a migration that fails to undo stops it: the sites before stay rolled back, and the same command goes on with what is left. the job must be completed or stopped"
           ],
-          "synopsis": "[<run>] [--wait=<seconds>] [--yes]",
+          "synopsis": "[<run>] [--job=<id>] [--dry-run] [--wait=<seconds>] [--yes]",
           "parameters": [
             {
               "token": "[<run>]",
               "description": "the id of the migrate run, as status shows it in `run_id`",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--job=<id>]",
+              "description": "the id of the job whose migrate runs to roll back, in place of `<run>`",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--dry-run]",
+              "description": "list what would be undone or is held back, undoing nothing",
               "default": null,
               "options": []
             },
@@ -485,16 +532,18 @@
           "exitCodes": [
             {
               "code": 0,
-              "description": "the migrate run was rolled back, there was none to roll back, or the confirmation was declined"
+              "description": "the migrate run or the job was rolled back, there was none to roll back, or the confirmation was declined; with `--dry-run`, every site was read, whatever it refuses"
             },
             {
               "code": 1,
-              "description": "a migration could not be undone, the rollback was refused, the lock is held elsewhere, the site was not reached or failed, the job was stopped, or the command could not start: the lines above tell why"
+              "description": "a migration could not be undone, the rollback was refused, the lock is held elsewhere, a site was not reached or failed, a call of the site reached the time limit of its process before it undid a migration or a step of one, the job was stopped, or the command could not start: the lines above tell why"
             }
           ],
           "examples": [
             "wp mihratsiia migration rollback",
-            "wp mihratsiia migration rollback 12 --yes"
+            "wp mihratsiia migration rollback 12 --dry-run",
+            "wp mihratsiia migration rollback 12 --yes",
+            "wp mihratsiia migration rollback --job=7 --dry-run"
           ]
         },
         {
@@ -574,6 +623,69 @@
           "examples": [
             "wp mihratsiia migration forget gallery",
             "wp mihratsiia migration forget gallery --yes"
+          ]
+        },
+        {
+          "name": "create",
+          "description": "creates the file of a new migration of a plugin or theme",
+          "details": [
+            "writes it in the directory the extension registers for the kind of target, making the directory where it is missing, and runs nothing: write what the migration does, then migrate. the file is of the core's own format, or of the one the adapter of the extension writes.",
+            "the name of a migration is its place in the order they apply in, so the core puts the day in UTC and a number before the words: `2026_01_31_000001_create_orders`, after every migration the extension has or declares removed. a repeatable migration, which applies again whenever its file changes, is `R__` and the words.",
+            "where the extension registers a directory for one kind of target alone, the migration applies to that kind; where it does for several, `--target-kind` names one. `--reversible` gives the migration a `down()`, which a rollback runs; a rollback leaves a repeatable one applied, so that one has none"
+          ],
+          "synopsis": "<extension> <name> [--target-kind=<kind>] [--repeatable] [--reversible]",
+          "parameters": [
+            {
+              "token": "<extension>",
+              "description": "the extension id of the plugin or theme, which this site loads",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "<name>",
+              "description": "what the migration does, in a-z, A-Z, 0-9 and `_`, as `create_orders`",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--target-kind=<kind>]",
+              "description": "what it applies once for: the installation, each network or each site",
+              "default": null,
+              "options": [
+                "installation",
+                "network",
+                "site"
+              ]
+            },
+            {
+              "token": "[--repeatable]",
+              "description": "create one that applies again whenever its file changes",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--reversible]",
+              "description": "give the migration a `down()`",
+              "default": null,
+              "options": []
+            }
+          ],
+          "outputs": [],
+          "exitCodes": [
+            {
+              "code": 0,
+              "description": "the file was created"
+            },
+            {
+              "code": 1,
+              "description": "no plugin or theme this site loads registers the id, it registers no directory for the kind of target, or several where none is named, a directory of it is there and cannot be read, the name breaks its rule or is taken, `--repeatable` comes with `--reversible`, the file could not be written, or the command could not start: the line above tells why"
+            }
+          ],
+          "examples": [
+            "wp mihratsiia migration create shop create_orders",
+            "wp mihratsiia migration create shop add_totals --target-kind=site",
+            "wp mihratsiia migration create shop add_notes --reversible",
+            "wp mihratsiia migration create shop roles --repeatable"
           ]
         },
         {
@@ -691,7 +803,7 @@
                     },
                     {
                       "name": "refused_site_count",
-                      "description": "the sites whose last check found a refused extension that holds back a migration of the site",
+                      "description": "the sites whose last check found an extension or a migration refused, which holds back a migration of the site",
                       "type": "int",
                       "values": null,
                       "isNullable": false,
@@ -751,7 +863,7 @@
                     },
                     {
                       "name": "network_refusal_count",
-                      "description": "the extensions every site that registers them refuses to run, which hold back a migration of the installation or of the network",
+                      "description": "the extensions every site that registers them refuses to run, and the migrations refused because one they need is not applied, which hold back a migration of the installation or of the network",
                       "type": "int",
                       "values": null,
                       "isNullable": false,
@@ -871,7 +983,7 @@
                     },
                     {
                       "name": "refusal_count",
-                      "description": "the extensions a migrate run of the site would refuse, which hold back a migration of the installation, of the network or of the site",
+                      "description": "the extensions and migrations a migrate run of the site would refuse, which hold back a migration of the installation, of the network or of the site",
                       "type": "int",
                       "values": null,
                       "isNullable": false,
@@ -1089,13 +1201,15 @@
                       "description": "what made the Mihratsiia core run on its own; empty where an operator or code asked",
                       "type": "string",
                       "values": [
-                        "new site"
+                        "new site",
+                        "check"
                       ],
                       "isNullable": true,
                       "isExhaustive": false,
                       "writtenType": "string|null",
                       "writtenValues": [
-                        "new site"
+                        "new site",
+                        "check"
                       ]
                     },
                     {
@@ -1186,7 +1300,7 @@
                     },
                     {
                       "name": "is_complete",
-                      "description": "`no` where a time limit stopped a migrate run before everything it had to was done, `yes` where none did; empty for a run of every other kind and for one that did not finish",
+                      "description": "`no` where a time limit stopped a migrate run or a rollback before its end, `yes` where none did; empty for a run of every other kind and for one that did not finish",
                       "type": "string",
                       "values": [
                         "yes",
@@ -1398,13 +1512,15 @@
                       "description": "what made the Mihratsiia core run on its own; empty where an operator or code asked",
                       "type": "string",
                       "values": [
-                        "new site"
+                        "new site",
+                        "check"
                       ],
                       "isNullable": true,
                       "isExhaustive": false,
                       "writtenType": "string|null",
                       "writtenValues": [
-                        "new site"
+                        "new site",
+                        "check"
                       ]
                     },
                     {
@@ -1495,7 +1611,7 @@
                     },
                     {
                       "name": "is_complete",
-                      "description": "`no` where a time limit stopped a migrate run before everything it had to was done, `yes` where none did; empty for a run of every other kind and for one that did not finish",
+                      "description": "`no` where a time limit stopped a migrate run or a rollback before its end, `yes` where none did; empty for a run of every other kind and for one that did not finish",
                       "type": "string",
                       "values": [
                         "yes",
@@ -1568,7 +1684,7 @@
               "name": "list",
               "description": "lists what each migration came to in a run",
               "details": [
-                "the migrations come in the order they ended in the run, their `id` the place in it, unless `--sort` says otherwise: a field sorts descending where it starts with `-`"
+                "the migrations come in the order they ended in the run, unless `--sort` says otherwise: a field sorts descending where it starts with `-`"
               ],
               "synopsis": "<run> [--sort=<fields>] [--offset=<offset>] [--number=<number>] [--field=<field>] [--fields=<fields>] [--format=<format>]",
               "parameters": [
@@ -1626,6 +1742,16 @@
                   "description": "each row is what one migration came to in the run, with these fields:",
                   "fields": [
                     {
+                      "name": "id",
+                      "description": "the place of the outcome in the run",
+                      "type": "int",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
+                    },
+                    {
                       "name": "extension_id",
                       "description": "the plugin or theme the migration belongs to",
                       "type": "string",
@@ -1647,12 +1773,22 @@
                     },
                     {
                       "name": "target",
-                      "description": "`installation`, `network <id>` or `site <id>`; `every target` for a repair, which changes every target that recorded the migration",
+                      "description": "`installation`, `network <id>` or `site <id>`; `every target` where the run changed every target that recorded the migration, as a repair that realigns it does",
                       "type": "string",
                       "values": null,
                       "isNullable": false,
                       "isExhaustive": false,
                       "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "target_count",
+                      "description": "how many targets the run changed where `target` is `every target`; empty where it names one, and for a run of a version of the core below 1.0.0-rc.3, which counted none",
+                      "type": "int",
+                      "values": null,
+                      "isNullable": true,
+                      "isExhaustive": false,
+                      "writtenType": "int|null",
                       "writtenValues": null
                     },
                     {
@@ -1667,6 +1803,7 @@
                         "rolled back",
                         "realigned",
                         "deleted",
+                        "replaced",
                         "forgotten"
                       ],
                       "isNullable": false,
@@ -1680,6 +1817,7 @@
                         "rolled back",
                         "realigned",
                         "deleted",
+                        "replaced",
                         "forgotten"
                       ]
                     },
@@ -1729,6 +1867,576 @@
               "examples": [
                 "wp mihratsiia migration outcome list 12",
                 "wp mihratsiia migration outcome list 12 --format=json"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "seed",
+      "description": "fills the tables of plugins and themes with data for development or tests",
+      "details": [
+        "a seed is a file of a plugin or theme that writes such data, or data for a demonstration. it runs only where it is asked for, by `run` or by code through `Core::seeder()`: no migrate run, no new site and no check runs one. a run is a job this process performs to its end. the history keeps it with the origin `cli`, what each seed came to on each target and which plugins and themes were refused. data every site needs is no seed but a repeatable migration, which `wp mihratsiia migration migrate` applies"
+      ],
+      "subcommands": [
+        {
+          "name": "list",
+          "description": "lists the seeds of the plugins and themes this site runs",
+          "details": [
+            "the seeds of the installation, of the network and of this site come in the order a run takes them. a warning names each plugin or theme whose seeds a run would refuse, and why, as one with migrations to apply. a file is found by its name and not loaded, so what it returns is seen by a run alone"
+          ],
+          "synopsis": "[--extension=<ids>] [--field=<field>] [--fields=<fields>] [--format=<format>]",
+          "parameters": [
+            {
+              "token": "[--extension=<ids>]",
+              "description": "comma-separated extension ids. default: every one the site registers",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--field=<field>]",
+              "description": "the one field to print, its value alone for each row",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--fields=<fields>]",
+              "description": "the fields to print, comma-separated; every field where not given",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--format=<format>]",
+              "description": "render output in a particular format",
+              "default": "table",
+              "options": [
+                "table",
+                "json",
+                "csv",
+                "yaml",
+                "count"
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "description": "each row is one seed, with these fields:",
+              "fields": [
+                {
+                  "name": "extension_id",
+                  "description": "the plugin or theme the seed belongs to",
+                  "type": "string",
+                  "values": null,
+                  "isNullable": false,
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
+                },
+                {
+                  "name": "seed_name",
+                  "description": "the file name of the seed without `.php`",
+                  "type": "string",
+                  "values": null,
+                  "isNullable": false,
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
+                },
+                {
+                  "name": "target_kind",
+                  "description": "what it fills: `installation`, `network` or `site`",
+                  "type": "string",
+                  "values": [
+                    "installation",
+                    "network",
+                    "site"
+                  ],
+                  "isNullable": false,
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": [
+                    "installation",
+                    "network",
+                    "site"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "description": "the file",
+                  "type": "string",
+                  "values": null,
+                  "isNullable": false,
+                  "isExhaustive": false,
+                  "writtenType": "string",
+                  "writtenValues": null
+                }
+              ]
+            }
+          ],
+          "exitCodes": [
+            {
+              "code": 0,
+              "description": "the seeds were listed, those a run would refuse among them"
+            },
+            {
+              "code": 1,
+              "description": "a plugin or theme registers its migrations or seeds wrongly, an id of `--extension` breaks its rule, `--field` or `--fields` names a field the rows do not have, the database could not be read, or the command could not start: the lines above tell why"
+            }
+          ],
+          "examples": [
+            "wp mihratsiia seed list",
+            "wp mihratsiia seed list --extension=shop --format=json"
+          ]
+        },
+        {
+          "name": "run",
+          "description": "fills the tables of plugins and themes with the data of their seeds",
+          "details": [
+            "runs the seeds of the installation, of the network and of each site covered, in that order, each from its start: a seed is written to be safe to repeat. one that fails stops its plugin or theme and those that run after it, and the others go on. a plugin or theme with migrations to apply, or one it builds on, is refused: migrate it first",
+            "asks before it writes where the environment of WordPress is `production`, the default where `WP_ENVIRONMENT_TYPE` is not set",
+            "a call of a site that reaches `--time-limit` starts no further seed and pauses a batched one after its step; the job calls the site again, as long as each call runs a seed or takes a batched one a step further. a line names each site called, unless it is this one alone"
+          ],
+          "synopsis": "[--extension=<ids>] [--seed=<name>] [--all-sites] [--site-filter=<filter>] [--wait=<seconds>] [--time-limit=<seconds>] [--yes]",
+          "parameters": [
+            {
+              "token": "[--extension=<ids>]",
+              "description": "comma-separated extension ids. default: every one the site registers",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--seed=<name>]",
+              "description": "the one seed to run, by file name without `.php`, of `--extension`",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--all-sites]",
+              "description": "seed every site that is not blocked, each in its own process",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--site-filter=<filter>]",
+              "description": "the sites to seed, as `site list --filter` takes them",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--wait=<seconds>]",
+              "description": "how long to wait for another process to let go of the lock",
+              "default": "0",
+              "options": []
+            },
+            {
+              "token": "[--time-limit=<seconds>]",
+              "description": "in one call of a site, start no seed past this many seconds",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--yes]",
+              "description": "answer yes to the question asked on production",
+              "default": null,
+              "options": []
+            }
+          ],
+          "outputs": [],
+          "exitCodes": [
+            {
+              "code": 0,
+              "description": "every site the job covers ran its seeds, or the question was not answered with yes and nothing ran"
+            },
+            {
+              "code": 1,
+              "description": "a seed failed, a plugin or theme was refused, the lock is held elsewhere, a site was not reached or failed, a call of a site reached the time limit before it ran a seed or took a batched one a step further, the job was stopped, an extension `--extension` names runs on none of the sites covered, `--seed` breaks its rule or comes without the one extension it is of, `--site-filter` is no filter of the sites or comes with `--all-sites`, or the command could not start: the lines above tell why"
+            }
+          ],
+          "examples": [
+            "wp mihratsiia seed run",
+            "wp mihratsiia seed run --extension=shop --seed=orders",
+            "wp mihratsiia seed run --all-sites --yes"
+          ]
+        },
+        {
+          "name": "create",
+          "description": "creates the file of a new seed of a plugin or theme",
+          "details": [
+            "writes it in the directory of seeds the extension registers for the kind of target, making the directory where it is missing, and runs nothing: write what the seed fills, then run it.",
+            "the seeds of a target run in the order of their names, so a number before the words, as in `10_customers`, gives a seed its place. a run takes each seed from its start every time, so write one that is safe to repeat"
+          ],
+          "synopsis": "<extension> <name> [--target-kind=<kind>]",
+          "parameters": [
+            {
+              "token": "<extension>",
+              "description": "the extension id of the plugin or theme, which this site loads",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "<name>",
+              "description": "the file name without `.php`, in a-z, A-Z, 0-9, `_` and `-`",
+              "default": null,
+              "options": []
+            },
+            {
+              "token": "[--target-kind=<kind>]",
+              "description": "what it fills: the installation, each network or each site",
+              "default": null,
+              "options": [
+                "installation",
+                "network",
+                "site"
+              ]
+            }
+          ],
+          "outputs": [],
+          "exitCodes": [
+            {
+              "code": 0,
+              "description": "the file was created"
+            },
+            {
+              "code": 1,
+              "description": "no plugin or theme this site loads registers the id, it registers no directory of seeds for the kind of target, or several where none is named, a directory of it is there and cannot be read, the name breaks its rule or is taken, the file could not be written, or the command could not start: the line above tells why"
+            }
+          ],
+          "examples": [
+            "wp mihratsiia seed create shop 10_customers",
+            "wp mihratsiia seed create shop 20_orders --target-kind=site"
+          ]
+        },
+        {
+          "name": "outcome",
+          "description": "reads what each seed came to on each target in a job",
+          "details": [],
+          "subcommands": [
+            {
+              "name": "list",
+              "description": "lists what each seed came to on each target in a job",
+              "details": [
+                "the outcomes come in the order the seeds began, unless `--sort` says otherwise: a field sorts descending where it starts with `-`. a job of another kind than `seed/run` has none"
+              ],
+              "synopsis": "<job> [--state=<states>] [--sort=<fields>] [--offset=<offset>] [--number=<number>] [--field=<field>] [--fields=<fields>] [--format=<format>]",
+              "parameters": [
+                {
+                  "token": "<job>",
+                  "description": "the id of the job",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--state=<states>]",
+                  "description": "comma-separated states: running, paused, completed, failed",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--sort=<fields>]",
+                  "description": "the fields to sort on, comma-separated: `id`, `state`",
+                  "default": "id",
+                  "options": []
+                },
+                {
+                  "token": "[--offset=<offset>]",
+                  "description": "how many outcomes to skip",
+                  "default": "0",
+                  "options": []
+                },
+                {
+                  "token": "[--number=<number>]",
+                  "description": "how many outcomes to list at most, all of them where it is not given",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--field=<field>]",
+                  "description": "the one field to print, its value alone for each row",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--fields=<fields>]",
+                  "description": "the fields to print, comma-separated; every field where not given",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--format=<format>]",
+                  "description": "render output in a particular format",
+                  "default": "table",
+                  "options": [
+                    "table",
+                    "json",
+                    "csv",
+                    "yaml",
+                    "count"
+                  ]
+                }
+              ],
+              "outputs": [
+                {
+                  "description": "each row is what one seed came to on one target, with these fields:",
+                  "fields": [
+                    {
+                      "name": "id",
+                      "description": "the number of the outcome, which grows in the order the seeds began",
+                      "type": "int",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "extension_id",
+                      "description": "the plugin or theme the seed belongs to",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "seed_name",
+                      "description": "the file name of the seed without `.php`",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "target",
+                      "description": "`installation`, `network <id>` or `site <id>`",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "state",
+                      "description": "`running`; `paused`, a batched seed the time limit stopped, which the next call of the job goes on with; `completed` or `failed`",
+                      "type": "string",
+                      "values": [
+                        "running",
+                        "paused",
+                        "completed",
+                        "failed"
+                      ],
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": [
+                        "running",
+                        "paused",
+                        "completed",
+                        "failed"
+                      ]
+                    },
+                    {
+                      "name": "start_time",
+                      "description": "when the job first ran the seed there, as `2026-01-31T12:00:00+00:00`",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "finish_time",
+                      "description": "when the seed completed or failed; empty before",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": true,
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "error",
+                      "description": "why the seed failed; empty where it did not fail",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": true,
+                      "isExhaustive": false,
+                      "writtenType": "string|null",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "messages",
+                      "description": "the lines the seed logged, as JSON",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    }
+                  ]
+                }
+              ],
+              "exitCodes": [
+                {
+                  "code": 0,
+                  "description": "the outcomes were listed"
+                },
+                {
+                  "code": 1,
+                  "description": "no job has the id, the id is no positive integer, a state is none of those above, `--sort` names a field the outcomes are not sorted on, `--offset` or `--number` is no whole number, `--field` or `--fields` names a field the rows do not have, the history could not be read, or the command could not start: the lines above tell why"
+                }
+              ],
+              "examples": [
+                "wp mihratsiia seed outcome list 12",
+                "wp mihratsiia seed outcome list 12 --state=failed"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "refusal",
+          "description": "reads which plugins and themes a job did not seed, and why",
+          "details": [],
+          "subcommands": [
+            {
+              "name": "list",
+              "description": "lists the plugins and themes whose seeds a job did not run, and why",
+              "details": [
+                "each site of the job tells them for itself, in its last call. they come in the order they were refused, unless `--sort` says otherwise: a field sorts descending where it starts with `-`. a job of another kind than `seed/run` has none. `seed list` tells what a run on a site would refuse"
+              ],
+              "synopsis": "<job> [--site=<id>] [--sort=<fields>] [--offset=<offset>] [--number=<number>] [--field=<field>] [--fields=<fields>] [--format=<format>]",
+              "parameters": [
+                {
+                  "token": "<job>",
+                  "description": "the id of the job",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--site=<id>]",
+                  "description": "the refusals of one site of the job",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--sort=<fields>]",
+                  "description": "the fields to sort on, comma-separated: `id` alone",
+                  "default": "id",
+                  "options": []
+                },
+                {
+                  "token": "[--offset=<offset>]",
+                  "description": "how many refusals to skip",
+                  "default": "0",
+                  "options": []
+                },
+                {
+                  "token": "[--number=<number>]",
+                  "description": "how many refusals to list at most, all of them where it is not given",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--field=<field>]",
+                  "description": "the one field to print, its value alone for each row",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--fields=<fields>]",
+                  "description": "the fields to print, comma-separated; every field where not given",
+                  "default": null,
+                  "options": []
+                },
+                {
+                  "token": "[--format=<format>]",
+                  "description": "render output in a particular format",
+                  "default": "table",
+                  "options": [
+                    "table",
+                    "json",
+                    "csv",
+                    "yaml",
+                    "count"
+                  ]
+                }
+              ],
+              "outputs": [
+                {
+                  "description": "each row is one plugin or theme refused on one site, with these fields:",
+                  "fields": [
+                    {
+                      "name": "id",
+                      "description": "the number of the refusal, which grows in the order the sites refused them",
+                      "type": "int",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "site_id",
+                      "description": "the site whose process refused it",
+                      "type": "int",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "int",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "subject",
+                      "description": "the id of the plugin or theme",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "reason",
+                      "description": "why its seeds were not run",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    },
+                    {
+                      "name": "target_kinds",
+                      "description": "what it held back seeds of, comma-separated: `installation`, `network`, `site`; empty where it held none back",
+                      "type": "string",
+                      "values": null,
+                      "isNullable": false,
+                      "isExhaustive": false,
+                      "writtenType": "string",
+                      "writtenValues": null
+                    }
+                  ]
+                }
+              ],
+              "exitCodes": [
+                {
+                  "code": 0,
+                  "description": "the refusals were listed"
+                },
+                {
+                  "code": 1,
+                  "description": "no job has the id, an id is no positive integer, `--sort` names a field the refusals are not sorted on, `--offset` or `--number` is no whole number, `--field` or `--fields` names a field the rows do not have, the history could not be read, or the command could not start: the lines above tell why"
+                }
+              ],
+              "examples": [
+                "wp mihratsiia seed refusal list 12",
+                "wp mihratsiia seed refusal list 12 --site=3 --format=json"
               ]
             }
           ]
@@ -1969,13 +2677,15 @@
                   "description": "what made the core start it on its own; empty where an operator or code asked",
                   "type": "string",
                   "values": [
-                    "new site"
+                    "new site",
+                    "check"
                   ],
                   "isNullable": true,
                   "isExhaustive": false,
                   "writtenType": "string|null",
                   "writtenValues": [
-                    "new site"
+                    "new site",
+                    "check"
                   ]
                 },
                 {
@@ -2060,7 +2770,7 @@
                 },
                 {
                   "name": "changed_count",
-                  "description": "what the runs of the job changed, summed over its sites; empty where none of them ran",
+                  "description": "what the runs of the job changed, summed over its sites; empty where none of them finished",
                   "type": "int",
                   "values": null,
                   "isNullable": true,
@@ -2312,13 +3022,15 @@
                   "description": "what made the core start it on its own; empty where an operator or code asked",
                   "type": "string",
                   "values": [
-                    "new site"
+                    "new site",
+                    "check"
                   ],
                   "isNullable": true,
                   "isExhaustive": false,
                   "writtenType": "string|null",
                   "writtenValues": [
-                    "new site"
+                    "new site",
+                    "check"
                   ]
                 },
                 {
@@ -2403,7 +3115,7 @@
                 },
                 {
                   "name": "changed_count",
-                  "description": "what the runs of the job changed, summed over its sites; empty where none of them ran",
+                  "description": "what the runs of the job changed, summed over its sites; empty where none of them finished",
                   "type": "int",
                   "values": null,
                   "isNullable": true,
@@ -2726,7 +3438,7 @@
                     },
                     {
                       "name": "changed_count",
-                      "description": "what the runs of the job changed on the site; empty where none of them ran there",
+                      "description": "what the runs of the job changed on the site; empty where none of them finished there",
                       "type": "int",
                       "values": null,
                       "isNullable": true,
@@ -2951,7 +3663,7 @@
                 },
                 {
                   "name": "outstanding_count",
-                  "description": "the migrations of the site a migrate run would apply, as a process of the site last checked them: in the state `pending`, `failed`, `running` (a migrate run that died), `paused` or `outdated`, or `deleted` with the file back; `failed_count` tells the failed ones among them. empty where only why the site could not be asked is kept",
+                  "description": "the migrations of the site a migrate run would apply (`is_outstanding` of `wp mihratsiia migration status`), as a process of the site last checked them; `failed_count` tells the failed ones among them. empty where only why the site could not be asked is kept",
                   "type": "int",
                   "values": null,
                   "isNullable": true,
@@ -2981,7 +3693,7 @@
                 },
                 {
                   "name": "refusal_count",
-                  "description": "the extensions a migrate run of the site would refuse that hold back a migration of the site",
+                  "description": "the extensions and migrations a migrate run of the site would refuse, which hold back a migration of the site",
                   "type": "int",
                   "values": null,
                   "isNullable": true,
@@ -3191,7 +3903,7 @@
                 },
                 {
                   "name": "outstanding_count",
-                  "description": "the migrations of the site a migrate run would apply, as a process of the site last checked them: in the state `pending`, `failed`, `running` (a migrate run that died), `paused` or `outdated`, or `deleted` with the file back; `failed_count` tells the failed ones among them. empty where only why the site could not be asked is kept",
+                  "description": "the migrations of the site a migrate run would apply (`is_outstanding` of `wp mihratsiia migration status`), as a process of the site last checked them; `failed_count` tells the failed ones among them. empty where only why the site could not be asked is kept",
                   "type": "int",
                   "values": null,
                   "isNullable": true,
@@ -3221,7 +3933,7 @@
                 },
                 {
                   "name": "refusal_count",
-                  "description": "the extensions a migrate run of the site would refuse that hold back a migration of the site",
+                  "description": "the extensions and migrations a migrate run of the site would refuse, which hold back a migration of the site",
                   "type": "int",
                   "values": null,
                   "isNullable": true,
@@ -3459,7 +4171,7 @@
       "name": "uninstall",
       "description": "drops every table of the core, with what the ledger keeps",
       "details": [
-        "drops the tables of the core, which every network of the installation shares: the ledger of the migrations of every plugin and theme, the history of the runs, the jobs and the versions of their schemas. the data the migrations wrote stays as it is. it is refused while a plugin, must-use plugin or theme whose migrations the ledger keeps is installed, other than those of the extensions `--extension` names: its code would find the ledger empty and apply its migrations again. the order is: stop whatever runs `wp mihratsiia migration migrate` on a schedule, run this command, then delete the plugins and themes it was told of. the tables come back as soon as code of the core uses them again, but not by the check a site makes on its own"
+        "drops the tables of the core, which every network of the installation shares: the ledger of the migrations of every plugin and theme, the history of the runs, the jobs with what their seeds came to, and the versions of their schemas. the data the migrations and the seeds wrote stays as it is. it is refused while a plugin, must-use plugin or theme whose migrations the ledger keeps is installed, other than those of the extensions `--extension` names: its code would find the ledger empty and apply its migrations again. an extension that migrates automatically refuses it though named, as a visit to a site would apply its migrations again before its code is gone: delete its plugin or theme first. the order for the others is: stop whatever runs `wp mihratsiia migration migrate` on a schedule, run this command, then delete the plugins and themes it was told of. the tables come back as soon as code of the core uses them again, but not by the check a site makes on its own"
       ],
       "synopsis": "[--extension=<ids>] [--wait=<seconds>] [--yes]",
       "parameters": [

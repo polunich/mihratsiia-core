@@ -30,26 +30,29 @@ use InvalidArgumentException;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entry;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\State;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Removals\UnappliedRemovals;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Area;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\Checksum;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\InvalidMigrationFileException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationCategory;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
+use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 
 /**
- * where one migration stands on one target, from its file and its ledger row:
- * the one place that tells whether a migrate run applies it (outstanding),
- * applies it again (outdated) or refuses its extension over it (invalid)
+ * where one migration stands on one target, from its file, its ledger row
+ * and its condition: the one place that tells whether a migrate run applies it
+ * (outstanding), applies it again (outdated), passes over it (skipped)
+ * or refuses its extension over it (invalid)
  *
  * @internal
  */
 final readonly class StatusEntry
 {
     /**
-     * an applied migration whose file is gone,
-     * which a repair marks deleted: `migration`
+     * an applied migration whose file is gone and that its extension
+     * does not declare removed, which a repair marks deleted: `migration`
      */
     public const string MISSING = Area::NAMESPACE_NAME
         . '/applied migration missing';
@@ -72,6 +75,23 @@ final readonly class StatusEntry
      *                                    with and the file was read
      * @param Reason|null $fileFailure why the file cannot be read,
      *                                 null where it was read or there is none
+     * @param bool $hasUnmetCondition whether the condition of the migration
+     *                                (`Conditional`) does not hold
+     *                                on the target
+     * @param string|null $removalVersion the version of the code that removed
+     *                                    the migration, as its extension
+     *                                    declares it (`RemovedMigrations`),
+     *                                    null where it declares none
+     * @param list<MigrationId> $earlyDependents the migrations of other
+     *                                           extensions asked to wait
+     *                                           for this one
+     *                                           (`Extension::withDependents()`)
+     *                                           that were applied before it
+     * @param bool $isAutomatic whether a site applies the migration
+     *                          with no operator asking for it:
+     *                          its extension switched that on
+     *                          (`Extension::withAutomaticMigration()`)
+     *                          and does not declare it manual
      *
      * @throws InvalidArgumentException when no row holds
      *                                  the state (`State::isRecorded()`)
@@ -88,6 +108,10 @@ final readonly class StatusEntry
         public ?Reason $error = null,
         public ?Checksum $fileChecksum = null,
         public ?Reason $fileFailure = null,
+        public bool $hasUnmetCondition = false,
+        public ?string $removalVersion = null,
+        public array $earlyDependents = [],
+        public bool $isAutomatic = false,
     ) {
         if (null !== $recordedState && ! $recordedState->isRecorded()) {
             throw new InvalidArgumentException(
@@ -103,11 +127,14 @@ final readonly class StatusEntry
      * the status of the migration from its file and its row on the target,
      * either missing: the checksum of the file is read once,
      * where a row froze one
+     *
+     * @param string|null $removalVersion as the constructor takes it
      */
     public static function of(
         EntryId $id,
         ?MigrationFile $file,
         ?Entry $row,
+        ?string $removalVersion = null,
     ): self {
         $checksumMatches = null;
         $fileChecksum    = null;
@@ -137,6 +164,47 @@ final readonly class StatusEntry
             error: $row?->error,
             fileChecksum: $fileChecksum,
             fileFailure: $fileFailure,
+            removalVersion: $removalVersion,
+        );
+    }
+
+    /**
+     * this status, of a migration whose condition does not hold on the target
+     */
+    public function skipped(): self
+    {
+        return $this->with(
+            hasUnmetCondition: true,
+            earlyDependents: $this->earlyDependents,
+            isAutomatic: $this->isAutomatic,
+        );
+    }
+
+    /**
+     * this status, of a migration that others were applied before,
+     * though they were asked to wait for it
+     *
+     * @param list<MigrationId> $earlyDependents
+     */
+    public function withEarlyDependents(array $earlyDependents): self
+    {
+        return $this->with(
+            hasUnmetCondition: $this->hasUnmetCondition,
+            earlyDependents: $earlyDependents,
+            isAutomatic: $this->isAutomatic,
+        );
+    }
+
+    /**
+     * this status, with whether a site applies the migration
+     * with no operator asking for it
+     */
+    public function withAutomatic(bool $isAutomatic): self
+    {
+        return $this->with(
+            hasUnmetCondition: $this->hasUnmetCondition,
+            earlyDependents: $this->earlyDependents,
+            isAutomatic: $isAutomatic,
         );
     }
 
@@ -151,30 +219,50 @@ final readonly class StatusEntry
     }
 
     /**
-     * the state the row records, unless the file says more:
-     * gone, or changed under a repeatable migration applied here;
-     * pending where there is no row.
-     * a row recorded deleted stays deleted whatever the file says:
-     * `repair` recorded it, and a file back on disk makes it outstanding
+     * the state the row records, unless the file or the condition says more:
+     * the file gone, or changed under a repeatable migration applied here,
+     * or a migration a run would reach skipped; pending where there is no row.
+     * an applied one that its extension declares removed is deleted
+     * before a run marks it so.
+     * a row recorded deleted or replaced stays so whatever the file says,
+     * and a file back on disk makes it outstanding.
+     * one rolled back is not missing without its file: nothing of it is left.
+     * one left rolling back stays so whatever the condition says:
+     * its `down()` may have run in part, and the next rollback ends it
      */
     public function state(): State
     {
         return match (true) {
-            State::Deleted === $this->recordedState => State::Deleted,
-            ! $this->isOnDisk                       => State::Missing,
-            $this->isOutdated()                     => State::Outdated,
-            default                                 => $this->recordedState
-                ?? State::Pending,
+            State::Deleted === $this->recordedState,
+            $this->isRemoved()                       => State::Deleted,
+            State::Replaced === $this->recordedState => State::Replaced,
+            $this->isMissing()                       => State::Missing,
+            State::RollingBack === $this->recordedState
+                => State::RollingBack,
+            $this->isConsidered() && $this->hasUnmetCondition
+                                => State::Skipped,
+            $this->isOutdated() => State::Outdated,
+            default             => $this->recordedState ?? State::Pending,
         };
     }
 
     /**
      * a migrate run would apply it once nothing refuses its extension:
-     * pending (no row), failed, running (a migrate run that died),
-     * rolling back (a rollback that died), paused,
-     * deleted and back on disk, or outdated
+     * the run considers it, and its condition holds
      */
     public function isOutstanding(): bool
+    {
+        return $this->isConsidered() && ! $this->hasUnmetCondition;
+    }
+
+    /**
+     * a migrate run considers it once nothing refuses its extension,
+     * to apply it or, its condition not holding, to skip it:
+     * pending (no row), failed, running (a migrate run that died),
+     * rolling back (a rollback that did not end), rolled back, paused,
+     * deleted or replaced and back on disk, or outdated
+     */
+    public function isConsidered(): bool
     {
         return $this->isOnDisk
             && (
@@ -199,11 +287,13 @@ final readonly class StatusEntry
     /**
      * a migrate run refuses its extension over it: the row froze a checksum,
      * and the file is gone, cannot be read,
-     * or changed under a versioned migration
+     * or changed under a versioned migration.
+     * one applied whole that its extension declares removed is not invalid
      */
     public function isInvalid(): bool
     {
         return false === $this->checksumMatches
+            && ! $this->isRemoved()
             && (
                 ! $this->isOnDisk
                     || null !== $this->fileFailure
@@ -213,18 +303,23 @@ final readonly class StatusEntry
 
     /**
      * why a migrate run refuses its extension over the migration,
-     * null where it does not: the file gone (`MISSING`), the file that cannot
+     * null where it does not: the file gone (`MISSING`), or removed
+     * by the extension before the migration was applied whole
+     * (`UnappliedRemovals::NOT_APPLIED`), the file that cannot
      * be read (its own reason), or a versioned file changed (`ALTERED`)
      */
     public function validationError(): ?Reason
     {
-        $migration = [
-            'migration' => $this->id->migrationId->migrationName->value,
-        ];
+        $name      = $this->id->migrationId->migrationName->value;
+        $migration = ['migration' => $name];
 
         return match (true) {
-            ! $this->isInvalid() => null,
-            ! $this->isOnDisk    => new Reason(
+            ! $this->isInvalid()           => null,
+            null !== $this->removalVersion => UnappliedRemovals::reason(
+                $name,
+                $this->removalVersion,
+            ),
+            ! $this->isOnDisk => new Reason(
                 self::MISSING,
                 $migration,
             ),
@@ -234,5 +329,51 @@ final readonly class StatusEntry
                 $migration,
             ),
         };
+    }
+
+    /**
+     * whether the file is gone of a migration that left something here,
+     * or that may have
+     */
+    private function isMissing(): bool
+    {
+        return ! $this->isOnDisk && State::RolledBack !== $this->recordedState;
+    }
+
+    /**
+     * whether the migration is applied here
+     * and its extension declares it removed
+     */
+    private function isRemoved(): bool
+    {
+        return null !== $this->removalVersion
+            && true === $this->recordedState?->isApplied();
+    }
+
+    /**
+     * @param list<MigrationId> $earlyDependents
+     */
+    private function with(
+        bool $hasUnmetCondition,
+        array $earlyDependents,
+        bool $isAutomatic,
+    ): self {
+        return new self(
+            $this->id,
+            $this->recordedState,
+            isOnDisk: $this->isOnDisk,
+            checksumMatches: $this->checksumMatches,
+            runId: $this->runId,
+            startTime: $this->startTime,
+            finishTime: $this->finishTime,
+            durationMilliseconds: $this->durationMilliseconds,
+            error: $this->error,
+            fileChecksum: $this->fileChecksum,
+            fileFailure: $this->fileFailure,
+            hasUnmetCondition: $hasUnmetCondition,
+            removalVersion: $this->removalVersion,
+            earlyDependents: $earlyDependents,
+            isAutomatic: $isAutomatic,
+        );
     }
 }

@@ -25,6 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire;
 use Override;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverCall;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverReport;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\Wire\Shapes as MigrationShapes;
 use Polunich\Mihratsiia\Core\Site\Domain\Call;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\CallCodec;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\Members;
@@ -66,7 +67,7 @@ final readonly class HandOverCallCodec implements CallCodec
     public function decodeCall(array $fields): HandOverCall
     {
         return new HandOverCall(
-            Shapes::decodeExtensionId(
+            MigrationShapes::decodeExtensionId(
                 Members::string($fields, 'extensionId'),
                 'extensionId',
             ),

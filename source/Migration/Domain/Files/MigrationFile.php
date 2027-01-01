@@ -65,6 +65,20 @@ final readonly class MigrationFile
     }
 
     /**
+     * whether the entry of a registered directory is a file
+     * the extension ships: every `.php` file is one, a hidden one aside
+     *
+     * @internal
+     */
+    public static function isAt(string $path): bool
+    {
+        $name = basename($path);
+
+        return str_ends_with($name, self::EXTENSION)
+            && ! str_starts_with($name, '.');
+    }
+
+    /**
      * the migration among those of every extension:
      * the extension of the file with its name
      */

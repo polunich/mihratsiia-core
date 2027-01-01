@@ -47,6 +47,14 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 interface Jobs
 {
     /**
+     * whether a job keeps the parameters: what it writes of them has a limit,
+     * past which `start()` refuses them
+     *
+     * @param Parameters<object> $parameters
+     */
+    public function canKeep(Parameters $parameters): bool;
+
+    /**
      * records a job running over as many sites as its filter keeps now
      *
      * @param Parameters<object> $parameters

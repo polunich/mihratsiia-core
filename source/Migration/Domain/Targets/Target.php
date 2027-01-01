@@ -102,6 +102,25 @@ final readonly class Target
     }
 
     /**
+     * the targets whose migrations those of this one build on:
+     * the ones above it, from the installation down, and itself
+     *
+     * @internal
+     *
+     * @param NetworkId $networkId the network of the process
+     *
+     * @return non-empty-list<self>
+     */
+    public function fromAbove(NetworkId $networkId): array
+    {
+        return match ($this->kind) {
+            TargetKind::Installation => [$this],
+            TargetKind::Network      => [self::installation(), $this],
+            TargetKind::Site         => [...self::aboveSites($networkId), $this],
+        };
+    }
+
+    /**
      * the target of a kind an id names, as `id()` writes it
      *
      * @internal

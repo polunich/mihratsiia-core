@@ -23,6 +23,8 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Refusals;
 
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entry;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtension;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Presences;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
@@ -33,7 +35,8 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
 /**
  * gathers, while a status or a run goes from target to target,
  * the kinds of target each refused extension holds migrations back on
- * (`RefusedExtension::holdsBackOn()`), and builds the refusals once it ends
+ * (`RefusedExtension::holdsBackOn()`), and builds the refusals once it ends,
+ * those of the extensions refused on one target alone after the others
  *
  * @internal
  */
@@ -46,6 +49,11 @@ final class HeldBackKinds
      * > by extension id, which PHP keeps as an integer where it is of digits
      */
     private array $kinds = [];
+
+    /**
+     * @var list<Refusal> those of `refuseOn()`, once for each target
+     */
+    private array $refusalsOnTargets = [];
 
     public function __construct(
         private readonly SelectedExtensions $extensions,
@@ -99,12 +107,41 @@ final class HeldBackKinds
     }
 
     /**
-     * every refused extension, as a run tells them:
-     * it refused each, whatever each holds back
+     * takes in the extensions refused on the target alone
+     *
+     * @param array<string, RefusedExtension> $refused by extension id
+     * @param array<string, array<string, Entry>> $rows their rows
+     *                                                  on the target,
+     *                                                  by extension id,
+     *                                                  then by migration name
+     */
+    public function refuseOn(Target $target, array $refused, array $rows): void
+    {
+        foreach ($refused as $id => $extension) {
+            $holdsBack = $extension->holdsBackOn(
+                $target,
+                $this->presences,
+                $rows[$id] ?? [],
+            );
+
+            $this->refusalsOnTargets[] = $extension->refusal(
+                $holdsBack ? [$target->kind()] : [],
+            );
+        }
+    }
+
+    /**
+     * every extension a run refused, whatever each holds back.
+     * one that the selection does not name is told only
+     * where a migration waits for it,
+     * or where one that is told is refused for running after it
+     *
+     * @param array<array-key, true> $waitedFor by its id, each extension
+     *                                          that a migration waits for
      *
      * @return list<Refusal> in the order refused
      */
-    public function refusals(): array
+    public function refusals(array $waitedFor = []): array
     {
         $refusals = [];
 
@@ -114,7 +151,15 @@ final class HeldBackKinds
             );
         }
 
-        return $refusals;
+        array_push($refusals, ...Refusal::distinct($this->refusalsOnTargets));
+
+        $untold = $this->untold($refusals, $waitedFor);
+
+        return array_values(array_filter(
+            $refusals,
+            static fn(Refusal $refusal): bool
+                => ! isset($untold[$refusal->subject]),
+        ));
     }
 
     /**
@@ -122,17 +167,45 @@ final class HeldBackKinds
      * as a status tells them: one that holds none back keeps nothing
      * of the status from being applied
      *
+     * @param array<array-key, true> $waitedFor as `refusals()` takes them
+     *
      * @return list<Refusal> in the order refused
      */
-    public function toldRefusals(): array
+    public function toldRefusals(array $waitedFor = []): array
     {
         return array_values(
             array_filter(
-                $this->refusals(),
+                $this->refusals($waitedFor),
                 static fn(Refusal $refusal): bool
                     => [] !== $refusal->targetKinds,
             ),
         );
+    }
+
+    /**
+     * the extensions that the selection does not name
+     * and no refusal told leads to
+     *
+     * @param list<Refusal> $refusals each extension after the one
+     *                                it is refused over
+     * @param array<array-key, true> $waitedFor as `refusals()` takes them
+     *
+     * @return array<string, true> by id
+     */
+    private function untold(array $refusals, array $waitedFor): array
+    {
+        $untold = array_diff_key($this->extensions->linked, $waitedFor);
+
+        foreach (array_reverse($refusals) as $refusal) {
+            if (
+                RefusedExtensions::RUNS_AFTER_REFUSED === $refusal->reason->code
+                && ! isset($untold[$refusal->subject])
+            ) {
+                unset($untold[$refusal->reason->text('extension')]);
+            }
+        }
+
+        return $untold;
     }
 
     /**

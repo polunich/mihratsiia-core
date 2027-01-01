@@ -67,6 +67,12 @@ final class Connection
      */
     private const int DEADLOCK_ERROR_NUMBER = 1213;
 
+    /**
+     * the error number of a table the server does not hold
+     * (`ER_NO_SUCH_TABLE`) on mysql and mariadb
+     */
+    private const int NO_SUCH_TABLE_ERROR_NUMBER = 1146;
+
     private bool $isInTransaction = false;
 
     /**
@@ -229,7 +235,35 @@ final class Connection
     }
 
     /**
-     * the first column of the first row, null where there is none
+     * the rows of a read of one table that may not be there,
+     * as one the list of tables of one server did not show (`hasOneServer()`).
+     * `wpdb` neither prints nor logs the answer that the table is not there
+     *
+     * @return list<Row>|null null where the server holds no such table
+     *
+     * @throws DatabaseException where the read fails otherwise
+     */
+    public function rowsWhereTableExists(string $query): ?array
+    {
+        $wereSuppressed = (bool) $this->database->suppress_errors();
+
+        try {
+            return $this->rows($query);
+        } catch (DatabaseException $exception) {
+            if (self::NO_SUCH_TABLE_ERROR_NUMBER === $this->errorNumber()) {
+                return null;
+            }
+
+            throw $exception;
+        } finally {
+            $this->database->suppress_errors($wereSuppressed);
+        }
+    }
+
+    /**
+     * the first column of the first row, null where there is no row,
+     * where the column holds NULL and where it holds an empty text:
+     * `wpdb::get_var()` gives null for all three
      *
      * @throws DatabaseException
      */
@@ -406,17 +440,49 @@ final class Connection
     /**
      * looked up by name in `information_schema.TABLES`,
      * not by `SHOW TABLES LIKE`, which matches every table of the database,
-     * and a network has tables for each of its sites
+     * and a network has tables for each of its sites.
+     * a row found is the answer, whatever name it bears:
+     * a server that keeps the names of its tables in lower case
+     * finds the table by any case and lists it in lower case
      *
      * @throws DatabaseException
      */
     public function hasTable(string $name): bool
     {
-        return $name === $this->value($this->prepare(new Fragment(
+        return null !== $this->value($this->prepare(new Fragment(
             'SELECT `TABLE_NAME` FROM `information_schema`.`TABLES`'
                 . ' WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = %s',
             [$name],
         )));
+    }
+
+    /**
+     * whether every statement of this process goes to one server:
+     * `wpdb` itself holds one session, while a class that extends it
+     * may send the statements of some tables to another server
+     */
+    public function hasOneServer(): bool
+    {
+        return wpdb::class === $this->database::class;
+    }
+
+    /**
+     * @return list<string> the names of the columns of the table, in its order;
+     *                      none where the table is not there
+     *
+     * @throws DatabaseException
+     */
+    public function columnsOf(string $tableName): array
+    {
+        return array_map(
+            static fn(Row $row): string => $row->text('name'),
+            $this->rows($this->prepare(new Fragment(
+                'SELECT `COLUMN_NAME` AS `name` FROM `information_schema`.`COLUMNS`'
+                    . ' WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = %s'
+                    . ' ORDER BY `ORDINAL_POSITION`',
+                [$tableName],
+            ))),
+        );
     }
 
     public function insertId(): int
@@ -438,6 +504,14 @@ final class Connection
     public function startingWith(string $prefix): string
     {
         return $this->database->esc_like($prefix) . '%';
+    }
+
+    /**
+     * a `LIKE` pattern of the suffix, its wildcards escaped
+     */
+    public function endingWith(string $suffix): string
+    {
+        return '%' . $this->database->esc_like($suffix);
     }
 
     /**
@@ -612,14 +686,28 @@ final class Connection
      */
     private function isDeadlock(): bool
     {
+        return self::DEADLOCK_ERROR_NUMBER === $this->errorNumber();
+    }
+
+    /**
+     * the number of the error the server gave the last statement,
+     * null where `wpdb` holds another error than the handle
+     */
+    private function errorNumber(): ?int
+    {
         $handle = $this->database->dbh;
 
         // `wpdb` keeps no number of its last error, so the handle is read,
         // as `wpdb::query()` does itself
-        return $handle instanceof mysqli
+        if (
+            ! $handle instanceof mysqli
             // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_error
-            && mysqli_error($handle) === $this->database->last_error
-            // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_errno
-            && self::DEADLOCK_ERROR_NUMBER === mysqli_errno($handle);
+            || mysqli_error($handle) !== $this->database->last_error
+        ) {
+            return null;
+        }
+
+        // phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_errno
+        return mysqli_errno($handle);
     }
 }

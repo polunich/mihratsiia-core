@@ -150,6 +150,7 @@ final readonly class Composition
             $this->connection,
             $this->coreTables,
             $this->networks,
+            $this->sites,
         );
         $this->clock             = new SystemClock();
         $this->eventBus          = new ActionEventBus();

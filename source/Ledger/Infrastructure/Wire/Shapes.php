@@ -32,7 +32,10 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\ForgottenTarget;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairedMigration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairReport;
+use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\AppliedMigration;
+use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\RollbackPlan;
 use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\RollBackReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Outcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
@@ -48,8 +51,7 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
-use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
-use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\Wire\Shapes as MigrationShapes;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\Members;
@@ -74,7 +76,7 @@ final class Shapes
     public static function encodeSelection(Selection $selection): array
     {
         return [
-            'extensionIds' => self::encodeExtensionIds(
+            'extensionIds' => MigrationShapes::encodeExtensionIds(
                 $selection->extensions,
             ),
             'includesNetwork' => $selection->includesNetwork,
@@ -89,7 +91,7 @@ final class Shapes
     {
         $fields    = Members::of($value, 'selection');
         $selection = Selection::everything()->withExtensions(
-            self::decodeExtensionIds(
+            MigrationShapes::decodeExtensionIds(
                 $fields['extensionIds'] ?? null,
                 'selection.extensionIds',
             ),
@@ -122,64 +124,6 @@ final class Shapes
     }
 
     /**
-     * @param list<ExtensionId>|null $extensionIds null for every extension
-     *
-     * @return list<string>|null
-     */
-    public static function encodeExtensionIds(?array $extensionIds): ?array
-    {
-        if (null === $extensionIds) {
-            return null;
-        }
-
-        return array_map(
-            static fn(ExtensionId $extensionId): string => $extensionId->value,
-            $extensionIds,
-        );
-    }
-
-    /**
-     * @param string $what the member, named in a failure
-     *
-     * @return list<ExtensionId>|null null for every extension
-     *
-     * @throws UnexpectedValueException
-     */
-    public static function decodeExtensionIds(
-        mixed $value,
-        string $what,
-    ): ?array {
-        if (null === $value) {
-            return null;
-        }
-
-        return array_map(
-            static fn(string $id): ExtensionId
-                => self::decodeExtensionId($id, $what),
-            Members::strings($value, $what),
-        );
-    }
-
-    /**
-     * @param string $what the member, named in a failure
-     *
-     * @throws UnexpectedValueException
-     */
-    public static function decodeExtensionId(
-        string $value,
-        string $what,
-    ): ExtensionId {
-        try {
-            return new ExtensionId($value);
-        } catch (InvalidArgumentException $exception) {
-            throw new UnexpectedValueException(
-                $what . ': ' . $exception->getMessage(),
-                previous: $exception,
-            );
-        }
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public static function encodeStatus(Status $status): array
@@ -187,9 +131,10 @@ final class Shapes
         return [
             'entries'  => array_map(self::encodeEntry(...), $status->entries),
             'refusals' => array_map(
-                self::encodeRefusal(...),
+                MigrationShapes::encodeRefusal(...),
                 $status->refusals,
             ),
+            'taken' => array_map(self::encodeEntry(...), $status->taken),
         ];
     }
 
@@ -206,8 +151,12 @@ final class Shapes
                 Members::list($fields['entries'] ?? null, 'status.entries'),
             ),
             array_map(
-                self::decodeRefusal(...),
+                MigrationShapes::decodeRefusal(...),
                 Members::list($fields['refusals'] ?? null, 'status.refusals'),
+            ),
+            array_map(
+                self::decodeEntry(...),
+                Members::list($fields['taken'] ?? null, 'status.taken'),
             ),
         );
     }
@@ -259,7 +208,7 @@ final class Shapes
                 $report->outcomes(),
             ),
             'refusals' => array_map(
-                self::encodeRefusal(...),
+                MigrationShapes::encodeRefusal(...),
                 $report->refusals(),
             ),
         ];
@@ -273,7 +222,7 @@ final class Shapes
         $fields = Members::of($value, 'report');
 
         return new MigrateReport(
-            self::runId(Members::integer($fields, 'runId'), 'runId'),
+            self::runId($fields, 'runId'),
             self::outcomes($fields),
             self::outcomeRefusals($fields),
             isComplete: Members::boolean($fields, 'isComplete'),
@@ -287,12 +236,13 @@ final class Shapes
     {
         return [
             'undoneRunId' => $report->undoneRunId?->value,
+            'isComplete'  => $report->isComplete(),
             'outcomes'    => array_map(
                 self::encodeOutcome(...),
                 $report->outcomes(),
             ),
             'refusals' => array_map(
-                self::encodeRefusal(...),
+                MigrationShapes::encodeRefusal(...),
                 $report->refusals(),
             ),
         ];
@@ -309,6 +259,48 @@ final class Shapes
             self::nullableRunId($fields, 'undoneRunId'),
             self::outcomes($fields),
             self::outcomeRefusals($fields),
+            isComplete: Members::boolean($fields, 'isComplete'),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function encodeRollbackPlan(RollbackPlan $plan): array
+    {
+        return [
+            'undoneRunId' => $plan->undoneRunId?->value,
+            'migrations'  => array_map(
+                self::encodeAppliedMigration(...),
+                $plan->migrations,
+            ),
+            'refusals' => array_map(
+                MigrationShapes::encodeRefusal(...),
+                $plan->refusals,
+            ),
+        ];
+    }
+
+    /**
+     * @throws UnexpectedValueException
+     */
+    public static function decodeRollbackPlan(mixed $value): RollbackPlan
+    {
+        $fields = Members::of($value, 'plan');
+
+        return new RollbackPlan(
+            self::nullableRunId($fields, 'undoneRunId'),
+            array_map(
+                self::decodeAppliedMigration(...),
+                Members::list(
+                    $fields['migrations'] ?? null,
+                    'plan.migrations',
+                ),
+            ),
+            array_map(
+                MigrationShapes::decodeRefusal(...),
+                Members::list($fields['refusals'] ?? null, 'plan.refusals'),
+            ),
         );
     }
 
@@ -318,20 +310,20 @@ final class Shapes
     public static function encodeRepair(RepairReport $repair): array
     {
         return [
-            'realignedMigrationIds' => array_map(
-                self::encodeMigrationId(...),
-                $repair->realignedMigrationIds,
+            'realignedMigrations' => array_map(
+                self::encodeRepairedMigration(...),
+                $repair->realignedMigrations,
             ),
-            'deletedMigrationIds' => array_map(
-                self::encodeMigrationId(...),
-                $repair->deletedMigrationIds,
+            'deletedMigrations' => array_map(
+                self::encodeRepairedMigration(...),
+                $repair->deletedMigrations,
             ),
             'forgottenTargets' => array_map(
                 self::encodeForgottenTarget(...),
                 $repair->forgottenTargets,
             ),
             'refusals' => array_map(
-                self::encodeRefusal(...),
+                MigrationShapes::encodeRefusal(...),
                 $repair->refusals(),
             ),
         ];
@@ -345,8 +337,20 @@ final class Shapes
         $fields = Members::of($value, 'repair');
 
         return new RepairReport(
-            self::migrationIds($fields, 'realignedMigrationIds', 'repair'),
-            self::migrationIds($fields, 'deletedMigrationIds', 'repair'),
+            array_map(
+                self::decodeRepairedMigration(...),
+                Members::list(
+                    $fields['realignedMigrations'] ?? null,
+                    'repair.realignedMigrations',
+                ),
+            ),
+            array_map(
+                self::decodeRepairedMigration(...),
+                Members::list(
+                    $fields['deletedMigrations'] ?? null,
+                    'repair.deletedMigrations',
+                ),
+            ),
             array_map(
                 self::decodeForgottenTarget(...),
                 Members::list(
@@ -355,7 +359,7 @@ final class Shapes
                 ),
             ),
             array_map(
-                self::decodeRefusal(...),
+                MigrationShapes::decodeRefusal(...),
                 Members::list($fields['refusals'] ?? null, 'repair.refusals'),
             ),
         );
@@ -371,7 +375,7 @@ final class Shapes
             'previousOwner' => self::encodeOwner($report->previousOwner),
             'owner'         => self::encodeOwner($report->owner),
             'refusals'      => array_map(
-                self::encodeRefusal(...),
+                MigrationShapes::encodeRefusal(...),
                 $report->refusals(),
             ),
         ];
@@ -385,7 +389,7 @@ final class Shapes
         $fields = Members::of($value, 'handOver');
 
         return new HandOverReport(
-            self::decodeExtensionId(
+            MigrationShapes::decodeExtensionId(
                 Members::string($fields, 'extensionId'),
                 'handOver.extensionId',
             ),
@@ -395,7 +399,7 @@ final class Shapes
             ),
             self::decodeOwner($fields['owner'] ?? null, 'handOver.owner'),
             array_map(
-                self::decodeRefusal(...),
+                MigrationShapes::decodeRefusal(...),
                 Members::list(
                     $fields['refusals'] ?? null,
                     'handOver.refusals',
@@ -417,7 +421,7 @@ final class Shapes
             ),
             'forgottenOwner' => self::encodeOwner($report->forgottenOwner),
             'refusals'       => array_map(
-                self::encodeRefusal(...),
+                MigrationShapes::encodeRefusal(...),
                 $report->refusals(),
             ),
         ];
@@ -431,7 +435,7 @@ final class Shapes
         $fields = Members::of($value, 'forget');
 
         return new ForgetReport(
-            self::decodeExtensionId(
+            MigrationShapes::decodeExtensionId(
                 Members::string($fields, 'extensionId'),
                 'forget.extensionId',
             ),
@@ -441,7 +445,7 @@ final class Shapes
                 'forget.forgottenOwner',
             ),
             array_map(
-                self::decodeRefusal(...),
+                MigrationShapes::decodeRefusal(...),
                 Members::list($fields['refusals'] ?? null, 'forget.refusals'),
             ),
         );
@@ -452,11 +456,28 @@ final class Shapes
      *
      * @throws UnexpectedValueException
      */
+    public static function runId(array $fields, string $name): RunId
+    {
+        try {
+            return new RunId(Members::integer($fields, $name));
+        } catch (InvalidArgumentException $exception) {
+            throw new UnexpectedValueException(
+                $name . ': ' . $exception->getMessage(),
+                previous: $exception,
+            );
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     *
+     * @throws UnexpectedValueException
+     */
     public static function nullableRunId(array $fields, string $name): ?RunId
     {
-        $value = Members::nullableInteger($fields, $name);
-
-        return null === $value ? null : self::runId($value, $name);
+        return null === Members::nullableInteger($fields, $name)
+            ? null
+            : self::runId($fields, $name);
     }
 
     /**
@@ -517,7 +538,7 @@ final class Shapes
     {
         return [
             ...self::encodeMigrationId($entry->id->migrationId),
-            ...self::encodeTarget($entry->id->target),
+            ...MigrationShapes::encodeTarget($entry->id->target),
             'state'                => $entry->recordedState?->value,
             'isOnDisk'             => $entry->isOnDisk,
             'checksumMatches'      => $entry->checksumMatches,
@@ -530,6 +551,13 @@ final class Shapes
             'fileFailure'          => self::encodeNullableReason(
                 $entry->fileFailure,
             ),
+            'hasUnmetCondition' => $entry->hasUnmetCondition,
+            'removalVersion'    => $entry->removalVersion,
+            'earlyDependents'   => array_map(
+                self::encodeMigrationId(...),
+                $entry->earlyDependents,
+            ),
+            'isAutomatic' => $entry->isAutomatic,
         ];
     }
 
@@ -543,7 +571,7 @@ final class Shapes
         return new StatusEntry(
             new EntryId(
                 self::migrationId($fields, 'entry'),
-                self::target($fields),
+                MigrationShapes::decodeTarget($fields),
             ),
             self::recordedState($fields),
             isOnDisk: Members::boolean($fields, 'isOnDisk'),
@@ -561,6 +589,14 @@ final class Shapes
             error: Members::nullableReason($fields, 'error'),
             fileChecksum: self::nullableChecksum($fields, 'fileChecksum'),
             fileFailure: Members::nullableReason($fields, 'fileFailure'),
+            hasUnmetCondition: Members::boolean($fields, 'hasUnmetCondition'),
+            removalVersion: Members::nullableString($fields, 'removalVersion'),
+            earlyDependents: self::migrationIds(
+                $fields,
+                'earlyDependents',
+                'entry',
+            ),
+            isAutomatic: Members::boolean($fields, 'isAutomatic'),
         );
     }
 
@@ -588,11 +624,65 @@ final class Shapes
     /**
      * @return array<string, mixed>
      */
+    private static function encodeRepairedMigration(
+        RepairedMigration $repaired,
+    ): array {
+        return [
+            ...self::encodeMigrationId($repaired->migrationId),
+            'targetCount' => $repaired->targetCount,
+        ];
+    }
+
+    /**
+     * @throws UnexpectedValueException
+     */
+    private static function decodeRepairedMigration(
+        mixed $value,
+    ): RepairedMigration {
+        $fields = Members::of($value, 'repairedMigration');
+
+        return new RepairedMigration(
+            self::migrationId($fields, 'repairedMigration'),
+            Members::integer($fields, 'targetCount'),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function encodeAppliedMigration(
+        AppliedMigration $applied,
+    ): array {
+        return [
+            ...self::encodeMigrationId($applied->migrationId),
+            ...MigrationShapes::encodeTarget($applied->target),
+            'runId' => $applied->runId->value,
+        ];
+    }
+
+    /**
+     * @throws UnexpectedValueException
+     */
+    private static function decodeAppliedMigration(
+        mixed $value,
+    ): AppliedMigration {
+        $fields = Members::of($value, 'appliedMigration');
+
+        return new AppliedMigration(
+            self::migrationId($fields, 'appliedMigration'),
+            MigrationShapes::decodeTarget($fields),
+            self::runId($fields, 'runId'),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private static function encodeForgottenTarget(
         ForgottenTarget $forgotten,
     ): array {
         return [
-            ...self::encodeTarget($forgotten->target),
+            ...MigrationShapes::encodeTarget($forgotten->target),
             'migrationCount' => $forgotten->migrationCount,
         ];
     }
@@ -605,7 +695,7 @@ final class Shapes
         $fields = Members::of($value, 'forgottenTarget');
 
         return new ForgottenTarget(
-            self::target($fields),
+            MigrationShapes::decodeTarget($fields),
             Members::integer($fields, 'migrationCount'),
         );
     }
@@ -617,7 +707,7 @@ final class Shapes
     {
         return [
             ...self::encodeMigrationId($outcome->migrationId),
-            ...self::encodeTarget($outcome->target),
+            ...MigrationShapes::encodeTarget($outcome->target),
             'result'               => $outcome->result->value,
             'durationMilliseconds' => $outcome->durationMilliseconds,
             'error'                => self::encodeNullableReason($outcome->error),
@@ -634,80 +724,12 @@ final class Shapes
 
         return new Outcome(
             self::migrationId($fields, 'outcome'),
-            self::target($fields),
+            MigrationShapes::decodeTarget($fields),
             Members::enum(Result::class, $fields, 'result'),
             Members::integer($fields, 'durationMilliseconds'),
             Members::nullableReason($fields, 'error'),
             Members::strings($fields['messages'] ?? null, 'outcome.messages'),
         );
-    }
-
-    /**
-     * @return array{
-     *     subject: string,
-     *     reason: array{code: string, parameters: array<string, string|int>},
-     *     targetKinds: list<string>,
-     * }
-     */
-    private static function encodeRefusal(Refusal $refusal): array
-    {
-        return [
-            'subject'     => $refusal->subject,
-            'reason'      => Members::encodeReason($refusal->reason),
-            'targetKinds' => array_map(
-                static fn(TargetKind $kind): string => $kind->value,
-                $refusal->targetKinds,
-            ),
-        ];
-    }
-
-    /**
-     * @throws UnexpectedValueException
-     */
-    private static function decodeRefusal(mixed $value): Refusal
-    {
-        $fields = Members::of($value, 'refusal');
-
-        return new Refusal(
-            Members::string($fields, 'subject'),
-            Members::decodeReason($fields['reason'] ?? null, 'refusal.reason'),
-            Members::enums(
-                TargetKind::class,
-                $fields['targetKinds'] ?? null,
-                'refusal.targetKinds',
-            ),
-        );
-    }
-
-    /**
-     * @return array{targetKind: string, targetId: int}
-     */
-    private static function encodeTarget(Target $target): array
-    {
-        return [
-            'targetKind' => $target->kind()->value,
-            'targetId'   => $target->id(),
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $fields
-     *
-     * @throws UnexpectedValueException
-     */
-    private static function target(array $fields): Target
-    {
-        $kind = Members::enum(TargetKind::class, $fields, 'targetKind');
-        $id   = Members::integer($fields, 'targetId');
-
-        try {
-            return Target::of($kind, $id);
-        } catch (InvalidArgumentException $exception) {
-            throw new UnexpectedValueException(
-                'targetId: ' . $exception->getMessage(),
-                previous: $exception,
-            );
-        }
     }
 
     /**
@@ -747,21 +769,6 @@ final class Shapes
         }
 
         return new Owner($kind, $location);
-    }
-
-    /**
-     * @throws UnexpectedValueException
-     */
-    private static function runId(int $value, string $name): RunId
-    {
-        try {
-            return new RunId($value);
-        } catch (InvalidArgumentException $exception) {
-            throw new UnexpectedValueException(
-                $name . ': ' . $exception->getMessage(),
-                previous: $exception,
-            );
-        }
     }
 
     /**
@@ -818,7 +825,7 @@ final class Shapes
     private static function outcomeRefusals(array $fields): array
     {
         return array_map(
-            self::decodeRefusal(...),
+            MigrationShapes::decodeRefusal(...),
             Members::list($fields['refusals'] ?? null, 'report.refusals'),
         );
     }

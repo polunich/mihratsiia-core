@@ -31,5 +31,13 @@ namespace Polunich\Mihratsiia\Core\Shared\Domain\Origin;
  */
 enum Trigger: string
 {
+    /**
+     * a site that was created
+     */
     case NewSite = 'new site';
+
+    /**
+     * the check a site makes of its own code, which found something to do
+     */
+    case Check = 'check';
 }

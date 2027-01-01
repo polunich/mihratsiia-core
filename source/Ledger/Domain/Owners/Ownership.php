@@ -149,7 +149,10 @@ final readonly class Ownership
         } catch (InvalidExtensionException $exception) {
             return HandOverReport::refused(
                 $extension->id,
-                new Refusal($extension->id->value, $exception->reason),
+                Refusal::ofExtension(
+                    $extension->id,
+                    $exception->reason,
+                ),
             );
         }
 
@@ -159,13 +162,13 @@ final readonly class Ownership
             if ($this->installedCode->isInstalled($keptOwner)) {
                 return HandOverReport::refused(
                     $extension->id,
-                    new Refusal(
-                        $extension->id->value,
+                    Refusal::ofExtension(
+                        $extension->id,
                         InvalidExtensionException::ownedByAnother(
                             $extension->id,
                             $keptOwner,
                             $owner,
-                            $this->siteAddress($this->sites->ownId()),
+                            $this->siteAddress($this->sites->servedId()),
                         )->reason,
                     ),
                 );
@@ -218,18 +221,21 @@ final readonly class Ownership
                     $registrant->owner($this->installedCode),
                 ) ?? false;
             } catch (InvalidExtensionException $exception) {
-                return new Refusal($extensionId->value, $exception->reason);
+                return Refusal::ofExtension(
+                    $extensionId,
+                    $exception->reason,
+                );
             }
 
             if (! $isLeaving) {
-                return new Refusal(
-                    $extensionId->value,
+                return Refusal::ofExtension(
+                    $extensionId,
                     new Reason(
                         self::REGISTERED,
                         [
                             'extension' => $extensionId->value,
                             'address'   => $this->siteAddress(
-                                $this->sites->ownId(),
+                                $this->sites->servedId(),
                             ),
                         ],
                     ),
@@ -248,7 +254,7 @@ final readonly class Ownership
             return null;
         }
 
-        return self::ownerInstalled($extensionId->value, $keptOwner);
+        return self::ownerInstalled($extensionId, $keptOwner);
     }
 
     /**
@@ -272,10 +278,7 @@ final readonly class Ownership
         foreach ($this->allKept() as [$extensionId, $keptOwner]) {
             if (
                 ! $this->installedCode->isInstalled($keptOwner)
-                || array_any(
-                    $leavingOwners,
-                    static fn(Owner $owner): bool => $owner->equals($keptOwner),
-                )
+                || self::isAmong($keptOwner, $leavingOwners)
             ) {
                 continue;
             }
@@ -298,6 +301,31 @@ final readonly class Ownership
 
         foreach ($this->allKept() as [$extensionId, $keptOwner]) {
             if (! $this->installedCode->isInstalled($keptOwner)) {
+                $ids[] = $extensionId->value;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param list<Owner> $owners
+     *
+     * @return list<ExtensionId> the extensions whose owner kept
+     *                           is one of them and is installed,
+     *                           in the order of their ids
+     *
+     * @throws DatabaseException
+     */
+    public function installedExtensionIds(array $owners): array
+    {
+        $ids = [];
+
+        foreach ($this->allKept() as [$extensionId, $keptOwner]) {
+            if (
+                $this->installedCode->isInstalled($keptOwner)
+                && self::isAmong($keptOwner, $owners)
+            ) {
                 $ids[] = $extensionId;
             }
         }
@@ -347,7 +375,7 @@ final readonly class Ownership
         $kept     = $this->kept($extensions);
         $unkept   = [];
         $failures = [];
-        $siteId   = $registeringSite ?? $this->sites->ownId();
+        $siteId   = $registeringSite ?? $this->sites->servedId();
 
         foreach ($extensions as $extension) {
             try {
@@ -472,8 +500,9 @@ final readonly class Ownership
     }
 
     /**
-     * @return list<array{string, Owner}> each extension id with its owner kept,
-     *                                    in the order of the ids
+     * @return list<array{ExtensionId, Owner}> each extension
+     *                                         with its owner kept,
+     *                                         in the order of the ids
      *
      * @throws DatabaseException
      */
@@ -483,28 +512,39 @@ final readonly class Ownership
 
         // PHP keeps an id of digits alone as an integer key
         foreach ($this->owners->all() as $extensionId => $owner) {
-            $kept[] = [(string) $extensionId, $owner];
+            $kept[] = [new ExtensionId((string) $extensionId), $owner];
         }
 
         usort(
             $kept,
             static fn(array $one, array $other): int
-                => strcmp($one[0], $other[0]),
+                => strcmp($one[0]->value, $other[0]->value),
         );
 
         return $kept;
     }
 
+    /**
+     * @param list<Owner> $owners
+     */
+    private static function isAmong(Owner $keptOwner, array $owners): bool
+    {
+        return array_any(
+            $owners,
+            static fn(Owner $owner): bool => $owner->equals($keptOwner),
+        );
+    }
+
     private static function ownerInstalled(
-        string $extensionId,
+        ExtensionId $extensionId,
         Owner $keptOwner,
     ): Refusal {
-        return new Refusal(
+        return Refusal::ofExtension(
             $extensionId,
             new Reason(
                 self::OWNER_INSTALLED,
                 [
-                    'extension'     => $extensionId,
+                    'extension'     => $extensionId->value,
                     'ownerKind'     => $keptOwner->kind->value,
                     'ownerLocation' => $keptOwner->location,
                 ],
@@ -522,8 +562,8 @@ final readonly class Ownership
         $refusals = [];
 
         foreach ($failures as [$extension, $failure]) {
-            $refusals[$extension->id->value] = new Refusal(
-                $extension->id->value,
+            $refusals[$extension->id->value] = Refusal::ofExtension(
+                $extension->id,
                 $failure->reason,
             );
         }

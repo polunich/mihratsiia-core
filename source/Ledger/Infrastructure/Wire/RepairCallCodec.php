@@ -26,6 +26,7 @@ use Override;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairCall;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairReport;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\Wire\Shapes as MigrationShapes;
 use Polunich\Mihratsiia\Core\Site\Domain\Call;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\CallCodec;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\Members;
@@ -57,7 +58,7 @@ final readonly class RepairCallCodec implements CallCodec
     public function encodeCall(Call $call): array
     {
         return [
-            'extensionIds'  => Shapes::encodeExtensionIds($call->extensions),
+            'extensionIds'  => MigrationShapes::encodeExtensionIds($call->extensions),
             'migrationName' => $call->migrationName?->value,
             'limits'        => Members::encodeLimits($call->limits),
             'origin'        => Members::encodeOrigin($call->origin),
@@ -70,7 +71,7 @@ final readonly class RepairCallCodec implements CallCodec
     public function decodeCall(array $fields): RepairCall
     {
         return new RepairCall(
-            Shapes::decodeExtensionIds(
+            MigrationShapes::decodeExtensionIds(
                 $fields['extensionIds'] ?? null,
                 'extensionIds',
             ),

@@ -44,7 +44,7 @@ final readonly class Run
      * @param JobId $jobId the job it was a step of
      * @param RunId|null $undoneRunId the migrate run a rollback undid
      * @param bool|null $isComplete false where a time limit stopped a migrate
-     *                              run before everything it had to was done;
+     *                              run or a rollback before its end;
      *                              null for the other kinds
      *                              and until the run finished
      * @param RunCounts|null $counts null until the run finished

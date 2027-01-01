@@ -29,6 +29,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Owners;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\ReportPrinter;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\ExtensionArgument;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
@@ -106,7 +107,7 @@ final readonly class ForgetExtension
     public function __invoke(array $args, array $assocArgs): void
     {
         $options     = new Options($assocArgs, $this->console);
-        $extensionId = $this->argument->id($args[0] ?? '');
+        $extensionId = $this->argument->id($args[0]);
 
         $this->console->confirm(
             $this->question($extensionId),
@@ -115,7 +116,7 @@ final readonly class ForgetExtension
 
         ($this->startAndPerform)(
             new ForgetParameters(
-                ($this->sites)()->ownId(),
+                ($this->sites)()->servedId(),
                 $extensionId,
                 null,
                 new Limits($options->lockWaitSeconds()),
@@ -150,7 +151,7 @@ final readonly class ForgetExtension
             return sprintf(
                 'forget the rows extension "%s" has on network %d and, where no other network has any, those on the installation%s? its migrations run again wherever code registers it',
                 $extensionId->value,
-                $networks->ownId()->value,
+                $networks->servedId()->value,
                 ForgetAnswerPrinter::ownerClause($owner, ''),
             );
         }

@@ -33,7 +33,9 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\State;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\ChecksumState;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\RegisteredMigration;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Wording;
+use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
+use Polunich\Mihratsiia\Core\Migration\Presentation\RestApi\TargetFields;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 
 /**
@@ -89,6 +91,8 @@ final class MigrationFields
                 => $migration->entry->state(),
             'isOutstanding' => static fn(RegisteredMigration $migration): bool
                 => $migration->entry->isOutstanding(),
+            'isAutomatic' => static fn(RegisteredMigration $migration): bool
+                => $migration->entry->isAutomatic,
             'checksum' => static fn(RegisteredMigration $migration): ?ChecksumState
                 => ChecksumState::of($migration->entry),
             'startTime' => static fn(RegisteredMigration $migration): ?DateTimeImmutable
@@ -105,14 +109,24 @@ final class MigrationFields
     }
 
     /**
+     * @return list<string> the label of each migration that was to wait
+     *                      for this one and was applied before it
+     */
+    public static function earlyDependents(RegisteredMigration $migration): array
+    {
+        return array_map(
+            static fn(MigrationId $dependent): string => $dependent->label(),
+            $migration->entry->earlyDependents,
+        );
+    }
+
+    /**
      * the site the migration applies to, which its relationship `site` links;
      * null for the installation and for the network
      */
     public static function siteId(RegisteredMigration $migration): ?string
     {
-        $siteId = $migration->entry->id->target->siteId;
-
-        return null === $siteId ? null : (string) $siteId->value;
+        return TargetFields::siteId($migration->entry->id->target);
     }
 
     /**

@@ -22,7 +22,7 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Registrations;
 
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Baselines;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\Baselines;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\LoadedCode;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
@@ -63,11 +63,23 @@ final readonly class ReadLoadedRegistrations
      */
     public function __invoke(): ?LoadedRegistrations
     {
-        if (! $this->loadedCode->isWhole()) {
-            return null;
-        }
+        return $this->loadedCode->isWhole() ? $this->ofProcess() : null;
+    }
 
-        $siteId     = $this->sites->ownId();
+    /**
+     * what the process registers, be it a part of the code of its site:
+     * all that work served in this process finds
+     *
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly, or extensions run
+     *                                   after each other in a cycle
+     * @throws ListenerFailedException when the code fails otherwise
+     *                                 while it registers
+     * @throws DatabaseException
+     */
+    public function ofProcess(): LoadedRegistrations
+    {
+        $siteId     = $this->sites->servedId();
         $extensions = [];
 
         foreach ($this->registry->extensions() as $extension) {

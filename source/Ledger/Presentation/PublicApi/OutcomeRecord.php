@@ -37,9 +37,15 @@ final readonly class OutcomeRecord
 {
     /**
      * @param int $runId the run it is an outcome of
-     * @param Target|null $target where the migration ran;
-     *                            null for a repair, which changes every target
-     *                            that recorded the migration
+     * @param Target|null $target where the migration ran; null where the run
+     *                            changed every target that recorded
+     *                            the migration, as a repair
+     *                            that realigns it does
+     * @param int|null $targetCount how many targets the run changed
+     *                              where `$target` is null;
+     *                              null where it names one, and for a run
+     *                              of a version of the core below 1.0.0-rc.3,
+     *                              which counted none
      * @param int $durationMilliseconds how long the migration ran
      * @param Reason|null $error why the migration failed;
      *                           null where it did not fail
@@ -49,6 +55,7 @@ final readonly class OutcomeRecord
         public int $runId,
         public MigrationId $migrationId,
         public ?Target $target,
+        public ?int $targetCount,
         public Result $result,
         public int $durationMilliseconds,
         public ?Reason $error,

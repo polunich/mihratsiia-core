@@ -38,7 +38,7 @@ each row is one site the job reached, with these fields, then those each module 
 - `reason`, `string|null`: why no process of the site served the call, why the call failed, or why the site was left incomplete
 - `start_time`, `string`: when the job reached the site, as `2026-01-31T12:00:00+00:00`
 - `finish_time`, `string|null`: when the last call of the site ended it; empty while it is to be called again
-- `changed_count`, `int|null`: what the runs of the job changed on the site; empty where none of them ran there
+- `changed_count`, `int|null`: what the runs of the job changed on the site; empty where none of them finished there
 - `failed_count`, `int|null`: what failed in the runs, or whose undoing did
 - `refusal_count`, `int|null`: the extensions and migrations the runs refused
 

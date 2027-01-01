@@ -25,14 +25,15 @@ namespace Polunich\Mihratsiia\Core\Job\Domain\Stoppages;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 
 /**
- * the stoppage of a job whose call of a site failed (`StopCause::Failure`)
+ * the stoppage of a job whose call of a site failed,
+ * or whose answer gave a reason to stop (`StopCause::Failure`)
  */
 final readonly class FailureStoppage implements ExplainedStoppage
 {
     public StopCause $cause;
 
     /**
-     * @param Reason $reason what failed
+     * @param Reason $reason what failed, or the reason the answer gave
      */
     public function __construct(public Reason $reason)
     {

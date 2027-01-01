@@ -38,6 +38,7 @@ use Polunich\Mihratsiia\Core\Job\Domain\Sites\PerformedElsewhereException;
 use Polunich\Mihratsiia\Core\Job\Domain\Sites\Policy;
 use Polunich\Mihratsiia\Core\Job\Domain\Sites\Step;
 use Polunich\Mihratsiia\Core\Job\Domain\State;
+use Polunich\Mihratsiia\Core\Job\Domain\Stoppages\ExplainedStoppage;
 use Polunich\Mihratsiia\Core\Job\Domain\Stoppages\FailureStoppage;
 use Polunich\Mihratsiia\Core\Job\Domain\Stoppages\LockHeldStoppage;
 use Polunich\Mihratsiia\Core\Job\Domain\Stoppages\NetworkGoneStoppage;
@@ -88,6 +89,8 @@ use Throwable;
  *   the work on and the job calls its sites again, incomplete otherwise;
  *   so is a site whose call began longer ago than a call may last
  *   and never ended
+ * - an answer that gives a reason to stop ends its site
+ *   and stops the job, the other sites left as they are
  * - any other failure of the call leaves the site failed,
  *   stops the job, and is thrown on,
  *   whichever process served the site:
@@ -140,7 +143,7 @@ final readonly class ServeNextSite
             return new Step($job, hasSitesLeft: false);
         }
 
-        if (! $this->networks->ownId()->equals($job->networkId)) {
+        if (! $this->networks->servedId()->equals($job->networkId)) {
             return $this->stopOnGoneNetwork($jobId);
         }
 
@@ -162,11 +165,23 @@ final readonly class ServeNextSite
             return $this->settle($jobId, $site, null, $exception->reason);
         }
 
+        $read = $this->kinds->answered($job->kind(), $answer);
+        $now  = $this->clock->now();
         $site = $site->answered(
-            $this->kinds->answered($job->kind(), $answer),
+            $read,
             callsSitesAgain: $job->parameters->callsSitesAgain,
-            time: $this->clock->now(),
+            time: $now,
         );
+
+        if (null !== $read->stopReason) {
+            return $this->stopAt(
+                $job,
+                $site,
+                new FailureStoppage($read->stopReason),
+                $now,
+                $answer,
+            );
+        }
 
         $this->sites->save($site);
 
@@ -337,13 +352,37 @@ final readonly class ServeNextSite
         JobSite $site,
         LockHeldException $exception,
     ): Step {
-        $reason   = $this->holderOf($exception);
-        $now      = $this->clock->now();
-        $site     = $site->unreached($reason, $now);
-        $stoppage = new LockHeldStoppage($reason);
+        $reason = $this->holderOf($exception);
+        $now    = $this->clock->now();
 
+        return $this->stopAt(
+            $job,
+            $site->unreached($reason, $now),
+            new LockHeldStoppage($reason),
+            $now,
+        );
+    }
+
+    /**
+     * ends the site and stops the job, both or neither, and gives the step,
+     * whose reason is the one that stopped the job
+     *
+     * @param JobSite $site the site as the step ended it
+     * @param object|null $answer what the site's process answered,
+     *                            null where none did
+     *
+     * @throws DatabaseException
+     * @throws NotFoundException
+     */
+    private function stopAt(
+        Job $job,
+        JobSite $site,
+        ExplainedStoppage $stoppage,
+        DateTimeImmutable $time,
+        ?object $answer = null,
+    ): Step {
         $this->unitOfWork->run(
-            fn() => $this->stop($job, $site, $stoppage, $now),
+            fn() => $this->stop($job, $site, $stoppage, $time),
         );
 
         return new Step(
@@ -352,8 +391,8 @@ final readonly class ServeNextSite
             siteId: $site->id,
             siteState: $site->state,
             siteConclusion: $site->conclusion,
-            answer: null,
-            reason: $reason,
+            answer: $answer,
+            reason: $stoppage->reason,
         );
     }
 

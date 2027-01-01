@@ -22,15 +22,16 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Status;
 
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Baselines;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\Baselines;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\RecordedRows;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Ownership;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Removals\UnappliedRemovals;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Presences;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableMigrations;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\Files;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\InvalidMigrationFileException;
@@ -44,9 +45,11 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 /**
  * whether an extension still has migrations to apply on the installation,
  * on the network or on one site (`StatusEntry::isOutstanding()`),
+ * or jumped there over one it removed since (`UnappliedRemovals`),
  * so its plugin can refuse work that needs schema it does not have yet.
- * a call lists the extension's directories and hashes its applied files
- * on the three targets, a cost to weigh before calling it on every request
+ * a call lists the extension's directories, hashes its applied files
+ * on the three targets and asks the conditions of those not applied
+ * (`Conditional`), a cost to weigh before calling it on every request
  *
  * @internal
  */
@@ -59,6 +62,8 @@ final readonly class HasOutstandingMigrations
         private Entries $entries,
         private Baselines $baselines,
         private Ownership $ownership,
+        private ReadTargetStatus $readTargetStatus,
+        private UnappliedRemovals $unappliedRemovals,
         private Networks $networks,
     ) {}
 
@@ -86,14 +91,17 @@ final readonly class HasOutstandingMigrations
         );
         $this->ownership->check($migrations->extension);
 
-        $standIn = $this->baselines->declaredWhilePending($migrations);
-        $rows    = new RecordedRows(
+        $standIn = $this->baselines->declaredWhilePending(
+            $migrations,
+            $siteId,
+        );
+        $rows = new RecordedRows(
             $this->entries,
             null === $standIn ? [] : [$extensionId->value => $standIn],
         );
 
         $targets = [
-            ...Target::aboveSites($this->networks->ownId()),
+            ...Target::aboveSites($this->networks->servedId()),
             Target::site($siteId),
         ];
 
@@ -104,17 +112,25 @@ final readonly class HasOutstandingMigrations
                 continue;
             }
 
-            $entries = $rows->at($target, [$extensionId])[$extensionId->value]
-                ?? [];
+            $recorded  = $rows->at($target, [$extensionId]);
+            $unapplied = $this->unappliedRemovals->reasonOn(
+                $migrations->extension,
+                $target,
+                $recorded[$extensionId->value] ?? [],
+            );
 
-            foreach ($migrations->files($target->kind()) as $file) {
-                if (
-                    StatusEntry::of(
-                        new EntryId($file->id(), $target),
-                        $file,
-                        $entries[$file->name->value] ?? null,
-                    )->isOutstanding()
-                ) {
+            if (null !== $unapplied) {
+                return true;
+            }
+
+            $statuses = ($this->readTargetStatus)(
+                $target,
+                AvailableExtensions::of([$migrations]),
+                $recorded,
+            );
+
+            foreach ($statuses as $status) {
+                if ($status->isOutstanding()) {
                     return true;
                 }
             }

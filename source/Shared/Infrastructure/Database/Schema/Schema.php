@@ -57,6 +57,9 @@ use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Table;
  * or writes raises it; a copy of the core below it refuses the tables,
  * to read them as to write them,
  * and a copy at or above it uses tables of a later version as they are.
+ * only a major version of the core raises it: it stops the work of the core
+ * on a site that runs an older copy, which nobody but the author
+ * of the plugin or theme that bundles it can update.
  * the tables are brought up before the first write of a process.
  * a read finds nothing where they were never made,
  * so no read creates the tables;

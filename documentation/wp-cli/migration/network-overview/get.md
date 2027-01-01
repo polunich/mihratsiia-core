@@ -27,13 +27,13 @@ the one row is the overview, with these fields:
 - `outstanding_site_count`, `int`: the sites whose last check found a migration a migrate run would apply, a failed one included
 - `failed_site_count`, `int`: the sites whose last check found a failed migration
 - `invalid_site_count`, `int`: the sites whose last check found an applied migration a migrate run refuses its extension over
-- `refused_site_count`, `int`: the sites whose last check found a refused extension that holds back a migration of the site
+- `refused_site_count`, `int`: the sites whose last check found an extension or a migration refused, which holds back a migration of the site
 - `unreached_site_count`, `int`: the sites whose status summary holds an `error`: no process of theirs could be asked, and none checked the site since
 - `oldest_check_time`, `string|null`: the check time of the site checked longest ago, as `2026-01-31T12:00:00+00:00`: the counts of what the checks found are no older than it; empty while no site was checked
 - `network_outstanding_count`, `int`: the migrations of the installation and of the network a migrate run would apply, as they stand now, whichever site registers them, the failed ones included
 - `network_failed_count`, `int`: the failed migrations of the installation and of the network, as they stand now
 - `network_invalid_count`, `int`: the applied migrations of the installation and of the network a migrate run refuses their extension over, as they stand now
-- `network_refusal_count`, `int`: the extensions every site that registers them refuses to run, which hold back a migration of the installation or of the network
+- `network_refusal_count`, `int`: the extensions every site that registers them refuses to run, and the migrations refused because one they need is not applied, which hold back a migration of the installation or of the network
 
 ## exit status
 

@@ -27,7 +27,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Outcome;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\Event;
 
 /**
- * a migration undone on its target, its row removed
+ * a migration undone on its target, its row recorded rolled back
  *
  * @api
  */

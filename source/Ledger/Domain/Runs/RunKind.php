@@ -46,4 +46,15 @@ enum RunKind: string
      * running no migration
      */
     case Forget = 'forget';
+
+    /**
+     * whether a time limit stops a run of the kind before its work is done;
+     * one of any other kind runs to its end
+     *
+     * @internal
+     */
+    public function hasTimeLimit(): bool
+    {
+        return self::Migrate === $this || self::RollBack === $this;
+    }
 }

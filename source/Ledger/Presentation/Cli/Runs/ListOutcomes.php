@@ -29,6 +29,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\RunOutcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
+use Polunich\Mihratsiia\Core\Shared\Domain\Query\NumberedRecord;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Query;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Json\Json;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Console;
@@ -42,9 +43,11 @@ use Polunich\Mihratsiia\Core\Site\Presentation\Cli\Printer;
 final readonly class ListOutcomes
 {
     private const array FIELDS = [
+        'id',
         'extension_id',
         'migration_name',
         'target',
+        'target_count',
         'result',
         'duration_milliseconds',
         'error',
@@ -65,8 +68,8 @@ final readonly class ListOutcomes
     /**
      * lists what each migration came to in a run
      *
-     * the migrations come in the order they ended in the run, their `id`
-     * the place in it, unless `--sort` says otherwise:
+     * the migrations come in the order they ended in the run,
+     * unless `--sort` says otherwise:
      * a field sorts descending where it starts with `-`
      *
      * ## OPTIONS
@@ -109,14 +112,17 @@ final readonly class ListOutcomes
      *
      * ## AVAILABLE FIELDS
      *
-     * each row is what one migration came to in the run,
-     * with these fields:
+     * each row is what one migration came to in the run, with these fields:
      *
+     * * id: the place of the outcome in the run
      * * extension_id: the plugin or theme the migration belongs to
      * * migration_name: the file name of the migration without `.php`
      * * target: `installation`, `network <id>` or `site <id>`;
-     *   `every target` for a repair, which changes every target
-     *   that recorded the migration
+     *   `every target` where the run changed every target that recorded
+     *   the migration, as a repair that realigns it does
+     * * target_count: how many targets the run changed where `target`
+     *   is `every target`; empty where it names one, and for a run
+     *   of a version of the core below 1.0.0-rc.3, which counted none
      * * result: what the migration came to
      * * duration_milliseconds: how long the migration ran, in milliseconds
      * * error: why the migration failed; empty where it did not fail
@@ -142,7 +148,7 @@ final readonly class ListOutcomes
     public function __invoke(array $args, array $assocArgs): void
     {
         $options = new Options($assocArgs, $this->console);
-        $runId   = $this->argument->id($args[0] ?? '');
+        $runId   = $this->argument->id($args[0]);
         $query   = new Query(
             order: $this->queryOptions->orders($options->text('sort')),
             window: $options->window(),
@@ -162,7 +168,7 @@ final readonly class ListOutcomes
     }
 
     /**
-     * @return list<RunOutcome>
+     * @return list<NumberedRecord<RunOutcome>>
      *
      * @throws DatabaseException
      * @throws LockUnavailableException
@@ -175,32 +181,36 @@ final readonly class ListOutcomes
             $this->console->fail(sprintf('run %d was not found', $runId->value));
         }
 
-        return array_column(
-            $reader->outcomesOf($runId, $query)->items,
-            'record',
-        );
+        return $reader->outcomesOf($runId, $query)->items;
     }
 
     /**
+     * @param NumberedRecord<RunOutcome> $numbered
+     *
      * @return array{
+     *     id: int,
      *     extension_id: string,
      *     migration_name: string,
      *     target: string,
+     *     target_count: int|null,
      *     result: value-of<Result>,
      *     duration_milliseconds: int,
      *     error: string|null,
      *     messages: string,
      * }
      */
-    private function row(RunOutcome $outcome): array
+    private function row(NumberedRecord $numbered): array
     {
-        $error = $outcome->error;
+        $outcome = $numbered->record;
+        $error   = $outcome->error;
 
         return [
+            'id'             => $numbered->number,
             'extension_id'   => $outcome->migrationId->extensionId->value,
             'migration_name' => $outcome->migrationId->migrationName->value,
             'target'         => $outcome->target?->label()
                 ?? 'every target',
+            'target_count'          => $outcome->targetCount,
             'result'                => $outcome->result->value,
             'duration_milliseconds' => $outcome->durationMilliseconds,
             'error'                 => null === $error

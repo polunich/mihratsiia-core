@@ -26,9 +26,10 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Registration;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 
 /**
- * what the code a process loaded registers for its site,
- * where it is the whole code of that site (`LoadedCode`):
- * what a check of the site would keep were it run as the process answers
+ * what the code a process loaded registers for its site.
+ * where that is the whole code of the site (`LoadedCode`),
+ * it is what a check of the site would keep were it run
+ * as the process answers
  *
  * @internal
  */

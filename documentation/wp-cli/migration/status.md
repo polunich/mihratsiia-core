@@ -36,9 +36,12 @@ each row is one migration on one target, with these fields:
 - `extension_id`, `string`: the plugin or theme the migration belongs to
 - `migration_name`, `string`: the file name of the migration without `.php`
 - `target`, `string`: `installation`, `network <id>` or `site <id>`, what the migration applies to
-- `state`, `string`: where the migration stands on the target
-  - values: `pending`, `running`, `paused`, `applied`, `rolling back`, `failed`, `deleted`, `baseline`, `outdated`, `missing`
-- `is_outstanding`, `string`: `yes` where a migrate run would apply the migration: its file is on disk, and it is not applied, as one marked deleted whose file is back, or is repeatable and changed since; `no` otherwise
+- `state`, `string`: where the migration stands on the target; `skipped` where its condition does not hold there
+  - values: `pending`, `running`, `paused`, `applied`, `rolling back`, `rolled back`, `failed`, `deleted`, `replaced`, `baseline`, `outdated`, `skipped`, `missing`
+- `is_outstanding`, `string`: `yes` where a migrate run would apply the migration: its file is on disk, and it is not applied, as one marked deleted whose file is back, or is repeatable and changed since, and its condition holds; `no` otherwise
+  - values: `yes`, `no`
+  - the values are exhaustive, as [compatibility](../../compatibility.md) tells
+- `is_automatic`, `string`: `yes` where a site applies the migration with no operator asking for it: its extension switched that on, the operator left it on, and the extension does not declare the migration manual; `no` otherwise
   - values: `yes`, `no`
   - the values are exhaustive, as [compatibility](../../compatibility.md) tells
 - `checksum`, `string`: whether an applied migration still matches its file; empty while no row froze the checksum, and for an outdated repeatable migration, which `state` tells
@@ -50,11 +53,12 @@ each row is one migration on one target, with these fields:
 - `duration_milliseconds`, `int|null`: how long the last attempt ran, in milliseconds; 0 while it runs and for a baseline, empty where no row is kept
 - `error`, `string|null`: why the last attempt failed; empty where it did not fail
 - `validation_error`, `string|null`: why a migrate run refuses the extension over the migration and what a repair does about it; empty where the file of an applied migration is there and unchanged
-- `registering_site_id`, `int`: the site whose code registers the extension as the row tells it: the site whose process read the row, and with `--network-only` the lowest that registers it and does not refuse it, one no process of which answered last
+- `early_dependents`, `string`: the migrations of other extensions that were asked to wait for this one and were applied before it, on its target or below it, comma-separated, each as `<extension id>/<migration name>`; empty where there is none
+- `registering_site_id`, `int`: the site whose code registers the extension as the row tells it: the site whose process read the row, and with `--network-only` the lowest that registers it and does not refuse it; a site that is blocked or did not answer the last time is taken only where there is no other
 
 ## exit status
 
-- `0`: the status of every site the options select was read; a warning tells each extension that is refused
+- `0`: the status of every site the options select was read; a warning tells each extension and each migration that is refused
 - `1`: the status of a site could not be read, and the rows leave it out, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, `--filter` is no JSON or names a field or an operator the migrations do not open, `--sort` names a field the migrations are not sorted on, `--offset` or `--number` is no whole number, `--field` or `--fields` names a field the rows do not have, or the command could not start: the lines above tell why
 
 ## examples

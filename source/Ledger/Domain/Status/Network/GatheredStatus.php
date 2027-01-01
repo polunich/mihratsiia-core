@@ -30,6 +30,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Status\RegisteredMigration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Status;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusPage;
+use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Query;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
@@ -48,9 +49,6 @@ final readonly class GatheredStatus
      *                                                (`EntryId::key()`),
      *                                                the site
      *                                                whose process read it
-     * @param array<string, true> $unrefused by the key of an entry, those
-     *                                       whose extension the process
-     *                                       of a site does not refuse
      * @param array<int, Reason> $unreachedReasons why no process of a site
      *                                             served the read, none reached
      *                                             or the one reached failed,
@@ -61,7 +59,6 @@ final readonly class GatheredStatus
     private function __construct(
         public Status $status,
         private array $registeringSites,
-        private array $unrefused,
         public array $unreachedReasons,
     ) {}
 
@@ -73,10 +70,10 @@ final readonly class GatheredStatus
      */
     public static function of(array $statuses, array $unreachedReasons): self
     {
-        $entries   = [];
-        $sites     = [];
-        $unrefused = [];
-        $refusals  = [];
+        $entries  = [];
+        $sites    = [];
+        $taken    = [];
+        $refusals = [];
 
         foreach ($statuses as $siteId => $status) {
             foreach ($status->entries as $entry) {
@@ -84,28 +81,26 @@ final readonly class GatheredStatus
 
                 $entries[$key] ??= $entry;
                 $sites[$key] ??= new SiteId($siteId);
-
-                if (! $status->refuses($entry->id->migrationId->extensionId)) {
-                    $unrefused[$key] = true;
-                }
             }
 
-            // the processes of several sites refuse an extension alike,
-            // each telling what the refusal holds back as it sees it
-            foreach ($status->refusals as $refusal) {
-                $told  = $refusal->subject . ' ' . $refusal->reason->summary();
-                $first = $refusals[$told] ?? $refusal;
+            // what a site before it took above the sites is taken once
+            foreach ($status->taken as $entry) {
+                $key = $entry->id->key();
 
-                $refusals[$told] = $first->holdingBackAlso(
-                    $refusal->targetKinds,
-                );
+                $taken[$key] ??= $entry;
+                $sites[$key] ??= new SiteId($siteId);
             }
+
+            array_push($refusals, ...$status->refusals);
         }
 
         return new self(
-            new Status(array_values($entries), array_values($refusals)),
+            new Status(
+                array_values($entries),
+                Refusal::distinct($refusals),
+                array_values($taken),
+            ),
             $sites,
-            $unrefused,
             $unreachedReasons,
         );
     }
@@ -120,15 +115,6 @@ final readonly class GatheredStatus
     public function page(Query $query): StatusPage
     {
         return $this->status->page($query, $this->registered(...));
-    }
-
-    /**
-     * whether a migrate run over the sites leaves the migration out:
-     * every process that reads it refuses its extension
-     */
-    public function isHeldBack(StatusEntry $entry): bool
-    {
-        return ! isset($this->unrefused[$entry->id->key()]);
     }
 
     /**

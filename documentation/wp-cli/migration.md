@@ -1,8 +1,8 @@
 # `wp mihratsiia migration`
 
-applies and inspects the database migrations of installed plugins and themes
+applies, inspects and creates the database migrations of plugins and themes
 
-a process works for the network and for its own site, the one `--url` names: a site migration runs where the code of its site is loaded. a migrate run, a check, a repair, a rollback, a hand-over and a forget are jobs this process performs to their end, recorded in the history with the origin `cli`; `--all-sites` makes the job cover every site WordPress does not block, as `is_blocked` of `wp mihratsiia site list` tells, and `--network-only` makes a migrate run or a repair cover the installation and the network alone, through the sites that register their migrations. a site WordPress blocks, archived, spam or deleted, is served where `--url` or `--site-filter` names it. each other site is served by a process of its own, one after another, as `wp core update-db --network` does. this process prints what each site did
+a process works for the network and for its own site, the one `--url` names: a site migration runs where the code of its site is loaded. a migrate run, a check, a repair, a rollback, a hand-over and a forget are jobs this process performs to their end, recorded in the history with the origin `cli`; `--all-sites` makes the job cover every site WordPress does not block, as `is_blocked` of `wp mihratsiia site list` tells, and `--network-only` makes a migrate run or a repair cover the installation and the network alone, through the sites that register their migrations. a site WordPress blocks, archived, spam or deleted, is served where `--url` or `--site-filter` names it. each other site is served by a process of its own, one after another, as `wp core update-db --network` does. this process prints what each site did. creating a migration writes its file and is no job
 
 ## commands
 
@@ -13,6 +13,7 @@ a process works for the network and for its own site, the one `--url` names: a s
 - [`wp mihratsiia migration rollback`](migration/rollback.md): rolls back one migrate run: undoes its versioned migrations, newest first
 - [`wp mihratsiia migration hand-over`](migration/hand-over.md): hands an extension id over to the code that registers it on this site
 - [`wp mihratsiia migration forget`](migration/forget.md): forgets the rows and the owner the ledger keeps of an extension id
+- [`wp mihratsiia migration create`](migration/create.md): creates the file of a new migration of a plugin or theme
 - [`wp mihratsiia migration network-overview`](migration/network-overview.md): reads the migrations of the network at a glance
 - [`wp mihratsiia migration network-overview get`](migration/network-overview/get.md): shows the migrations of the network at a glance, keeping nothing
 - [`wp mihratsiia migration site-overview`](migration/site-overview.md): reads the migrations of a site at a glance

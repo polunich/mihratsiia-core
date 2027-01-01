@@ -9,4 +9,4 @@ which way a migration runs on a target
 ## cases
 
 - `Up = 'up'`: the change is applied, by `up()` or by the steps of `Batched`
-- `Down = 'down'`: the change is undone, by `down()`
+- `Down = 'down'`: the change is undone, by `down()` or by the steps of `BatchedReversible`

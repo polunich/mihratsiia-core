@@ -26,6 +26,7 @@ use Closure;
 use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\NetworkRegistrations;
 use Polunich\Mihratsiia\Core\Ledger\Application\Registrations\ReadNetworkRegistrations;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\DistinctRegistration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Standing;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Variant;
@@ -174,7 +175,7 @@ final readonly class ReadNetworkStatus
         $withRow = [];
         $telling = [];
         $unnamed = array_values(array_diff_key($others, $named));
-        $targets = Target::aboveSites($this->networks->ownId());
+        $targets = Target::aboveSites($this->networks->servedId());
 
         foreach ($targets as $target) {
             $withRow += $this->entries->at($target, $unnamed);
@@ -328,6 +329,7 @@ final readonly class ReadNetworkStatus
      * @return list<RegisteredExtension> in the run order of the site
      *
      * @throws InvalidExtensionException
+     * @throws ListenerFailedException
      * @throws DatabaseException
      */
     private function registeredOn(
@@ -361,7 +363,9 @@ final readonly class ReadNetworkStatus
         );
         $registered = [];
 
-        foreach ($extensions->registered as $id => $extension) {
+        $named = array_diff_key($extensions->registered, $extensions->linked);
+
+        foreach ($named as $id => $extension) {
             $registered[] = new RegisteredExtension(
                 $extension->id,
                 $siteId,
@@ -373,6 +377,8 @@ final readonly class ReadNetworkStatus
                     $extension->id,
                 ),
                 isReached: ! $isUnreached,
+                taken: $status->taken,
+                waits: self::waitsOf($extension->id, $extensions, $status),
             );
         }
 
@@ -393,6 +399,40 @@ final readonly class ReadNetworkStatus
                     => $entry->id->migrationId->extensionId->equals($extensionId),
             ),
         );
+    }
+
+    /**
+     * the refusals of the migrations of the extension that wait,
+     * and of the extensions not named that they wait for
+     *
+     * @return list<Refusal>
+     */
+    private static function waitsOf(
+        ExtensionId $extensionId,
+        SelectedExtensions $extensions,
+        Status $status,
+    ): array {
+        if (isset($extensions->refused[$extensionId->value])) {
+            return [];
+        }
+
+        $waits = [];
+
+        foreach ($status->refusals as $refusal) {
+            $refusedId = $refusal->extensionId;
+
+            if (
+                null !== $refusedId
+                && (
+                    $refusedId->equals($extensionId)
+                    || isset($extensions->linked[$refusedId->value])
+                )
+            ) {
+                $waits[] = $refusal;
+            }
+        }
+
+        return $waits;
     }
 
     private static function refusalOf(

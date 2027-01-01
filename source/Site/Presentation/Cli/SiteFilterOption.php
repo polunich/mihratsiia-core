@@ -62,12 +62,12 @@ final readonly class SiteFilterOption
      *
      * @return Filter|null null for every site that is not blocked
      */
-    public function sites(Options $options, SiteId $ownSiteId): ?Filter
+    public function sites(Options $options, SiteId $servedSiteId): ?Filter
     {
         $filter = $this->options->filter($options->text(self::NAME));
 
         if (null === $filter) {
-            return $options->sites($ownSiteId);
+            return $options->sites($servedSiteId);
         }
 
         if ($options->coversAllSites()) {

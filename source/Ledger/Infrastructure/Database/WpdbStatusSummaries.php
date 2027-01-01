@@ -178,7 +178,7 @@ final readonly class WpdbStatusSummaries implements StatusSummaries
                 . ' AND (`check_number` IS NULL OR `check_number` < %d)',
                 [
                     $this->name(),
-                    $this->networks->ownId()->value,
+                    $this->networks->servedId()->value,
                     (int) $summary->outstandingCount,
                     (int) $summary->failedCount,
                     (int) $summary->invalidCount,
@@ -235,7 +235,7 @@ final readonly class WpdbStatusSummaries implements StatusSummaries
         $sites = $this->coreTables->sites();
 
         if (null === $sites) {
-            $this->markChanged($this->sites->ownId());
+            $this->markChanged($this->sites->servedId());
 
             return;
         }
@@ -446,7 +446,7 @@ final readonly class WpdbStatusSummaries implements StatusSummaries
             Fragment::joined(
                 ' ',
                 'SELECT *,',
-                self::hasSiteChanged('', $this->networks->ownId()),
+                self::hasSiteChanged('', $this->networks->servedId()),
                 new Fragment(
                     'AS `has_site_changed` FROM %i WHERE '
                         . self::holdsSummary('') . ' AND',

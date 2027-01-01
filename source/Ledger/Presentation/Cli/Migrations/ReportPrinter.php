@@ -25,7 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\RollBackReport;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
-use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
+use Polunich\Mihratsiia\Core\Migration\Presentation\Cli\RefusalPrinter;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Console;
 use Polunich\Mihratsiia\Core\Site\Presentation\Cli\Printer;
 
@@ -38,6 +38,7 @@ final readonly class ReportPrinter
     public function __construct(
         private Console $console,
         private Printer $printer,
+        private RefusalPrinter $refusalPrinter,
     ) {}
 
     /**
@@ -74,40 +75,6 @@ final readonly class ReportPrinter
      */
     public function refusals(array $refusals): void
     {
-        foreach ($refusals as $refusal) {
-            $this->console->warning(
-                sprintf(
-                    'refused %s: %s%s',
-                    $refusal->subject,
-                    $this->printer->reason($refusal->reason),
-                    self::heldBack($refusal),
-                ),
-            );
-        }
-    }
-
-    /**
-     * what the refusal holds back, in brackets after its reason;
-     * nothing where it holds no migration back
-     */
-    private static function heldBack(Refusal $refusal): string
-    {
-        if ([] === $refusal->targetKinds) {
-            return '';
-        }
-
-        return sprintf(
-            ' (holds back migrations of %s)',
-            implode(' and of ', array_map(self::named(...), $refusal->targetKinds)),
-        );
-    }
-
-    private static function named(TargetKind $kind): string
-    {
-        return match ($kind) {
-            TargetKind::Installation => 'the installation',
-            TargetKind::Network      => 'the network',
-            TargetKind::Site         => 'sites',
-        };
+        $this->refusalPrinter->print($refusals);
     }
 }

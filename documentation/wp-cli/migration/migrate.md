@@ -6,6 +6,8 @@ a call of a site that reaches `--time-limit` starts no migration more and pauses
 
 `--network-only` applies what is outstanding on the installation and on the network, and nothing of a site: each plugin or theme on the lowest site that registers it and does not refuse it, whichever site that is. a line names each site called, unless it is this one alone
 
+the command applies nothing and fails where none of the sites covered runs an extension that `--extension` names. where their last checks found it on none of them, it checks the sites again before it decides
+
 ```sh
 wp mihratsiia migration migrate [--extension=<ids>] [--all-sites] [--site-filter=<filter>] [--network-only] [--dry-run] [--wait=<seconds>] [--time-limit=<seconds>]
 ```
@@ -24,7 +26,7 @@ wp mihratsiia migration migrate [--extension=<ids>] [--all-sites] [--site-filter
 ## exit status
 
 - `0`: every site the job covers applied what it had to; with `--dry-run`, every site was read
-- `1`: a migration failed, a plugin, a theme or a migration was refused, the lock is held elsewhere, a site was not reached or failed, a call of a site reached the time limit before it applied a migration or took a batched one a step further, the job was stopped, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, or the command could not start: the lines above tell why; with `--dry-run`, a site was not reached, or the command could not start
+- `1`: a migration failed, a plugin, a theme or a migration was refused, the lock is held elsewhere, a site was not reached or failed, a call of a site reached the time limit before it applied a migration or took a batched one a step further, the job was stopped, an extension `--extension` names runs on none of the sites covered, `--site-filter` is no filter of the sites or comes with `--all-sites`, `--network-only` comes with either, or the command could not start: the lines above tell why; with `--dry-run`, a site was not reached, or the command could not start
 
 ## examples
 

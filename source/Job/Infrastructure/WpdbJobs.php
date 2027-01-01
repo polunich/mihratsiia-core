@@ -157,14 +157,12 @@ final readonly class WpdbJobs implements Jobs
         return $this->connection->tableName(self::NAME);
     }
 
-    /**
-     * the parameters are kept as JSON in a `text`, measured
-     * before they are written: with the strict modes of the server off,
-     * as `wpdb` sets them, the server would cut a longer value to fit
-     * and leave a row no read can decode
-     *
-     * @param Parameters<object> $parameters
-     */
+    #[Override]
+    public function canKeep(Parameters $parameters): bool
+    {
+        return self::fits($this->stored($parameters));
+    }
+
     #[Override]
     public function start(
         Parameters $parameters,
@@ -172,9 +170,9 @@ final readonly class WpdbJobs implements Jobs
         int $siteCount,
         DateTimeImmutable $time,
     ): JobId {
-        $stored = JsonColumn::encoded($this->parameters->encode($parameters));
+        $stored = $this->stored($parameters);
 
-        if (strlen($stored) > Column::TEXT_CAPACITY_BYTES) {
+        if (! self::fits($stored)) {
             throw ParametersTooLargeException::ofSize(
                 strlen($stored),
                 Column::TEXT_CAPACITY_BYTES,
@@ -189,7 +187,7 @@ final readonly class WpdbJobs implements Jobs
             . ' VALUES (%d, %s, %s, %s, %d, %s, %s, %d, %s, %s)',
             [
                 $this->name(),
-                $this->networks->ownId()->value,
+                $this->networks->servedId()->value,
                 $parameters->kind(),
                 $origin->entryPoint->value,
                 $origin->trigger?->value,
@@ -400,6 +398,27 @@ final readonly class WpdbJobs implements Jobs
         return $this->anonymizeWhere(
             new Fragment('`user_id` = %d', [$userId]),
         );
+    }
+
+    /**
+     * the parameters as the row of their job keeps them
+     *
+     * @param Parameters<object> $parameters
+     */
+    private function stored(Parameters $parameters): string
+    {
+        return JsonColumn::encoded($this->parameters->encode($parameters));
+    }
+
+    /**
+     * the parameters are kept in a `text`, measured before they are written:
+     * with the strict modes of the server off, as `wpdb` sets them,
+     * the server would cut a longer value to fit
+     * and leave a row no read can decode
+     */
+    private static function fits(string $stored): bool
+    {
+        return strlen($stored) <= Column::TEXT_CAPACITY_BYTES;
     }
 
     /**

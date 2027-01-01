@@ -23,6 +23,8 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Domain\Selection;
 
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
+use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
+use Polunich\Mihratsiia\Core\Shared\Domain\Sites\NetworkId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 
 /**
@@ -140,6 +142,33 @@ final readonly class Selection
     {
         return null === $this->sites
             || array_any($this->sites, $siteId->equals(...));
+    }
+
+    /**
+     * whether the selection covers the target
+     */
+    public function includesTarget(Target $target): bool
+    {
+        return $target->isSite()
+            ? $this->includesSite($target->siteId)
+            : $this->includesNetwork;
+    }
+
+    /**
+     * the targets the selection covers, in the order a run takes them
+     *
+     * @param NetworkId $networkId the network of the process
+     * @param ServedSites $served the sites of the selection
+     *                            the process serves
+     *
+     * @return list<Target>
+     */
+    public function targets(NetworkId $networkId, ServedSites $served): array
+    {
+        return [
+            ...($this->includesNetwork ? Target::aboveSites($networkId) : []),
+            ...array_map(Target::site(...), $served->siteIds),
+        ];
     }
 
     /**

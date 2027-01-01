@@ -29,6 +29,9 @@ use Polunich\Mihratsiia\Core\App\Presentation\PublicApi\CopyRecord;
 use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobControl;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\History;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Migrator;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\RollbackControl;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Status\StatusReader;
+use Polunich\Mihratsiia\Core\Seed\Presentation\PublicApi\Seeder;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
@@ -38,8 +41,10 @@ use Polunich\Mihratsiia\Core\Site\Presentation\PublicApi\SiteRecord;
 
 /**
  * where a plugin or a theme starts in PHP:
- * it hands out the migrator of the process and the control of its jobs,
- * words the reasons of the core and names the capability of the operator
+ * it hands out what applies, reads and undoes the migrations,
+ * the seeder, the control of the jobs, the history of the runs,
+ * the sites and the copies of the core;
+ * it words the reasons of the core and names the capability of the operator
  * for a screen of the migrations, and drops the tables of the core
  * as a plugin is deleted.
  * the classes of the core load once the core has booted,
@@ -60,6 +65,35 @@ final class Core
     }
 
     /**
+     * the status reader of this process, which tells code outside the core
+     * where the migrations of the extensions stand
+     */
+    public static function statusReader(): StatusReader
+    {
+        return CompositionRoot::statusReader();
+    }
+
+    /**
+     * the control of the rollbacks of this process, which undoes a migrate run
+     * or a whole job, and tells beforehand what that would undo,
+     * for code outside the core
+     */
+    public static function rollbackControl(): RollbackControl
+    {
+        return CompositionRoot::rollbackControl();
+    }
+
+    /**
+     * the seeder of this process, which lists, runs and creates the seeds
+     * of the extensions for code outside the core: data for development,
+     * a demonstration or tests
+     */
+    public static function seeder(): Seeder
+    {
+        return CompositionRoot::seeder();
+    }
+
+    /**
      * the control of the jobs of this process, which performs, reads,
      * stops and deletes the jobs of the core for code outside it
      */
@@ -70,8 +104,8 @@ final class Core
 
     /**
      * the history of the runs of this process, which reads the runs
-     * of every site and what each migration came to in one
-     * for code outside the core
+     * of every site, what each migration came to in one
+     * and what the runs of a job came to, for code outside the core
      */
     public static function history(): History
     {
@@ -83,7 +117,7 @@ final class Core
      * and how many the filter keeps, as the sites list of the REST API
      * and `wp mihratsiia site list` read them; what a module keeps of a site
      * is read from that module by the id of the site,
-     * as `Migrator::statusSummaries()` does.
+     * as `StatusReader::summaries()` does.
      * the filter is written as a job of the REST API writes its sites,
      * decoded to arrays, as `['url' => ['@containsi' => 'shop']]`,
      * and the sort names the fields to sort on,

@@ -26,13 +26,20 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database;
 
 use InvalidArgumentException;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\PendingBaseline;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\PendingBaseline;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Activation;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Registration;
 use Polunich\Mihratsiia\Core\Migration\Domain\Baselines\BaselineEntry;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Declarations\Declarations;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Declarations\LinkedMigrations;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Declarations\ManualMigrations;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Declarations\RemovedMigrations;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Declarations\SeedDirectories;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Owner;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\OwnerKind;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
+use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
+use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
@@ -43,11 +50,15 @@ use ValueError;
 
 /**
  * a registration as the column of its table keeps it, JSON of ASCII
- * (`JsonColumn`). a location and a directory are paths as the file system
- * names them, any bytes, so each goes in as base64. the extensions
- * the registration runs after are a list of pairs: PHP would make a list
- * of a map whose ids happen to count from zero. what a baseline threw
- * is kept as long as the error of a run, what a `text` column holds
+ * (`JsonColumn`). a location and a directory are paths of any bytes,
+ * and the name of a manual migration is any text the code gives:
+ * each goes in as base64. the extensions the registration runs after,
+ * and those its migrations need, are lists of pairs:
+ * PHP would make a list of a map whose ids happen to count from zero.
+ * a member of what the extension declares of its migrations is left out
+ * where it declares nothing, and a row without the member reads so.
+ * what a baseline threw is kept as long as the error of a run,
+ * what a `text` column holds
  */
 final class RegistrationCodec
 {
@@ -57,7 +68,7 @@ final class RegistrationCodec
 
     public static function encoded(Registration $registration): string
     {
-        return JsonColumn::encoded([
+        $fields = [
             'ownerKind'   => $registration->ownerKind->value,
             'owner'       => self::encodedPath($registration->owner?->location),
             'path'        => self::encodedPath($registration->path),
@@ -68,7 +79,29 @@ final class RegistrationCodec
             ),
             'after'    => self::afterFields($registration->after),
             'baseline' => self::baselineFields($registration->baseline),
+        ];
+        $removed = self::removedFields($registration->declarations->removed);
+
+        if ([] !== $removed) {
+            $fields['removedMigrations'] = $removed;
+        }
+
+        $fields += array_filter([
+            'dependencies' => $registration->declarations
+                ->dependencies
+                ->labels(),
+            'dependents'       => $registration->declarations->dependents->labels(),
+            'manualMigrations' => array_map(
+                base64_encode(...),
+                $registration->declarations->manual->names,
+            ),
+            'isAutomatic'      => $registration->declarations->isAutomatic,
+            'neededExtensions' => self::neededFields(
+                $registration->neededExtensions,
+            ),
         ]);
+
+        return JsonColumn::encoded($fields);
     }
 
     /**
@@ -83,7 +116,9 @@ final class RegistrationCodec
 
         try {
             return self::registration($extensionId, self::map($fields));
-        } catch (InvalidArgumentException|ValueError $exception) {
+        } catch (
+            InvalidArgumentException|ValueError $exception
+        ) {
             throw JsonColumn::unreadable(self::COLUMN, $exception);
         }
     }
@@ -105,6 +140,22 @@ final class RegistrationCodec
         $after       = self::after(self::items($fields['after'] ?? null));
         $baseline    = self::baseline($fields['baseline'] ?? null);
         $location    = self::path($fields, 'owner');
+        $needed      = self::neededExtensions(
+            self::items($fields['neededExtensions'] ?? []),
+        );
+        $declarations = new Declarations(
+            self::removedMigrations(
+                self::map($fields['removedMigrations'] ?? []),
+            ),
+            self::linkedMigrations($fields, 'dependencies'),
+            self::linkedMigrations($fields, 'dependents'),
+            self::manualMigrations(
+                self::items($fields['manualMigrations'] ?? []),
+            ),
+            // not recorded: a site runs seeds by the code it loads itself
+            SeedDirectories::none(),
+            isAutomatic: self::isAutomatic($fields),
+        );
 
         if (null !== $location) {
             return Registration::ofOwner(
@@ -114,6 +165,8 @@ final class RegistrationCodec
                 $directories,
                 $after,
                 $baseline,
+                $declarations,
+                $needed,
             );
         }
 
@@ -131,6 +184,8 @@ final class RegistrationCodec
             $directories,
             $after,
             $baseline,
+            $declarations,
+            $needed,
         );
     }
 
@@ -154,6 +209,182 @@ final class RegistrationCodec
         }
 
         return $fields;
+    }
+
+    /**
+     * @return array<
+     *     value-of<TargetKind>,
+     *     array<string, string>,
+     * > by the kind of target, then by migration name,
+     *   the kinds that have one alone
+     */
+    private static function removedFields(RemovedMigrations $removed): array
+    {
+        $fields = [];
+
+        foreach (TargetKind::cases() as $kind) {
+            $versions = $removed->versions($kind);
+
+            if ([] !== $versions) {
+                $fields[$kind->value] = $versions;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @param array<array-key, mixed> $fields as `removedFields()` gives them
+     *
+     * @throws InvalidArgumentException when a name or a version
+     *                                  breaks its rule
+     */
+    private static function removedMigrations(array $fields): RemovedMigrations
+    {
+        $removed = RemovedMigrations::none();
+
+        foreach (TargetKind::cases() as $kind) {
+            foreach (self::versions($fields, $kind) as $name => $version) {
+                $removed = $removed->with(
+                    $kind,
+                    new MigrationName((string) $name),
+                    $version,
+                );
+            }
+        }
+
+        return $removed;
+    }
+
+    /**
+     * @param array<array-key, mixed> $fields
+     *
+     * @return array<string, string> by migration name
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function versions(array $fields, TargetKind $kind): array
+    {
+        $ofKind   = self::map($fields[$kind->value] ?? []);
+        $versions = [];
+
+        foreach (array_keys($ofKind) as $name) {
+            $versions[(string) $name] = self::text($ofKind, (string) $name);
+        }
+
+        return $versions;
+    }
+
+    /**
+     * @param array<array-key, mixed> $fields those of the registration
+     *
+     * @throws InvalidArgumentException when a name or a label breaks its rule
+     */
+    private static function linkedMigrations(
+        array $fields,
+        string $name,
+    ): LinkedMigrations {
+        $linked = LinkedMigrations::none();
+
+        foreach (self::map($fields[$name] ?? []) as $ofExtension => $labels) {
+            foreach (self::items($labels) as $label) {
+                if (! is_string($label)) {
+                    throw self::invalid($name);
+                }
+
+                $linked = $linked->with(
+                    new MigrationName((string) $ofExtension),
+                    MigrationId::ofLabel($label),
+                );
+            }
+        }
+
+        return $linked;
+    }
+
+    /**
+     * @param list<mixed> $names each as base64
+     *
+     * @throws InvalidArgumentException when one is no base64
+     */
+    private static function manualMigrations(array $names): ManualMigrations
+    {
+        $decoded = [];
+
+        foreach (array_keys($names) as $position) {
+            $name = self::path($names, $position);
+
+            if (null === $name) {
+                throw self::invalid('manualMigrations');
+            }
+
+            $decoded[] = $name;
+        }
+
+        return ManualMigrations::of($decoded);
+    }
+
+    /**
+     * @param array<array-key, mixed> $fields those of the registration
+     *
+     * @throws InvalidArgumentException when the field holds no yes or no
+     */
+    private static function isAutomatic(array $fields): bool
+    {
+        $isAutomatic = $fields['isAutomatic'] ?? false;
+
+        if (! is_bool($isAutomatic)) {
+            throw self::invalid('isAutomatic');
+        }
+
+        return $isAutomatic;
+    }
+
+    /**
+     * @param array<array-key, bool> $neededExtensions by extension id
+     *
+     * @return list<array{extension: string, isRegistered: bool}>
+     */
+    private static function neededFields(array $neededExtensions): array
+    {
+        $fields = [];
+
+        foreach ($neededExtensions as $id => $isRegistered) {
+            // PHP keeps an id of digits alone as an integer key
+            $fields[] = [
+                'extension'    => (string) $id,
+                'isRegistered' => $isRegistered,
+            ];
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @param list<mixed> $items as `neededFields()` gives them
+     *
+     * @return array<array-key, bool> by extension id
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function neededExtensions(array $items): array
+    {
+        $needed = [];
+
+        foreach ($items as $item) {
+            $pair         = self::map($item);
+            $isRegistered = $pair['isRegistered'] ?? null;
+
+            if (! is_bool($isRegistered)) {
+                throw self::invalid('neededExtensions');
+            }
+
+            $id = new ExtensionId(self::text($pair, 'extension'));
+
+            $needed[$id->value] = $isRegistered;
+        }
+
+        return $needed;
     }
 
     /**

@@ -25,6 +25,7 @@ namespace Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Queries;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\NetworkId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
+use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\CoreTables;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Fragment;
@@ -44,6 +45,7 @@ final readonly class NetworkScope
         private Connection $connection,
         private CoreTables $coreTables,
         private Networks $networks,
+        private Sites $sites,
     ) {}
 
     /**
@@ -61,14 +63,14 @@ final readonly class NetworkScope
             return new Fragment('1 = 1');
         }
 
-        $ownId = $this->networks->ownId()->value;
+        $servedId = $this->networks->servedId()->value;
 
         if ($this->isMain()) {
             return new Fragment(
                 $column . ' NOT IN (SELECT `other_site`.`blog_id`'
                     . ' FROM %i AS `other_site`'
                     . ' WHERE `other_site`.`site_id` <> %d)',
-                [$table, $ownId],
+                [$table, $servedId],
             );
         }
 
@@ -76,7 +78,35 @@ final readonly class NetworkScope
             $column . ' IN (SELECT `network_site`.`blog_id`'
                 . ' FROM %i AS `network_site`'
                 . ' WHERE `network_site`.`site_id` = %d)',
-            [$table, $ownId],
+            [$table, $servedId],
+        );
+    }
+
+    /**
+     * the condition that the column names a site that is gone,
+     * which is of the main network: in a process of another one it keeps none
+     *
+     * @param literal-string $column
+     */
+    public function ofGoneSite(string $column): Fragment
+    {
+        $table = $this->coreTables->sites();
+
+        if (null === $table) {
+            return new Fragment(
+                $column . ' <> %d',
+                [$this->sites->servedId()->value],
+            );
+        }
+
+        if (! $this->isMain()) {
+            return new Fragment('1 = 0');
+        }
+
+        return new Fragment(
+            $column . ' NOT IN (SELECT `kept_site`.`blog_id`'
+                . ' FROM %i AS `kept_site`)',
+            [$table],
         );
     }
 
@@ -94,7 +124,7 @@ final readonly class NetworkScope
             || null === $this->connection->value(
                 $this->connection->prepare(new Fragment(
                     'SELECT 1 FROM %i WHERE `site_id` <> %d LIMIT 1',
-                    [$table, $this->networks->ownId()->value],
+                    [$table, $this->networks->servedId()->value],
                 )),
             );
     }
@@ -111,17 +141,11 @@ final readonly class NetworkScope
     {
         $isCurrent = new Fragment(
             $column . ' = %d',
-            [$this->networks->ownId()->value],
+            [$this->networks->servedId()->value],
         );
 
         if (! $this->isMain()) {
             return $isCurrent;
-        }
-
-        $table = $this->coreTables->networks();
-
-        if (null === $table) {
-            return new Fragment('1 = 1');
         }
 
         return Fragment::joined(
@@ -129,12 +153,35 @@ final readonly class NetworkScope
             '(',
             $isCurrent,
             ' OR ',
-            new Fragment(
-                $column . ' NOT IN (SELECT `network`.`id`'
-                    . ' FROM %i AS `network`)',
-                [$table],
-            ),
+            $this->ofGoneNetwork($column),
             ')',
+        );
+    }
+
+    /**
+     * the condition that the column names a network that is gone,
+     * which is read by the main one: in a process of another it keeps none
+     *
+     * @param literal-string $column
+     */
+    public function ofGoneNetwork(string $column): Fragment
+    {
+        if (! $this->isMain()) {
+            return new Fragment('1 = 0');
+        }
+
+        $table = $this->coreTables->networks();
+
+        if (null === $table) {
+            return new Fragment(
+                $column . ' <> %d',
+                [$this->networks->servedId()->value],
+            );
+        }
+
+        return new Fragment(
+            $column . ' NOT IN (SELECT `network`.`id` FROM %i AS `network`)',
+            [$table],
         );
     }
 
@@ -164,7 +211,7 @@ final readonly class NetworkScope
      */
     private function isMain(): bool
     {
-        return $this->networks->mainId()->equals($this->networks->ownId());
+        return $this->networks->mainId()->equals($this->networks->servedId());
     }
 
     /**
@@ -174,7 +221,7 @@ final readonly class NetworkScope
      */
     private function networkIdsIn(string $table): array
     {
-        $current = $this->networks->ownId()->value;
+        $current = $this->networks->servedId()->value;
 
         if (! $this->isMain()) {
             return [$current];

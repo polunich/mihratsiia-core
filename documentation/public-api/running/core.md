@@ -2,7 +2,7 @@
 
 `Polunich\Mihratsiia\Core\Core`
 
-where a plugin or a theme starts in PHP: it hands out the migrator of the process and the control of its jobs, words the reasons of the core and names the capability of the operator for a screen of the migrations, and drops the tables of the core as a plugin is deleted. the classes of the core load once the core has booted, at `after_setup_theme` (`mihratsiia_core_loaded`): code that runs before calls it from a callback of that action
+where a plugin or a theme starts in PHP: it hands out what applies, reads and undoes the migrations, the seeder, the control of the jobs, the history of the runs, the sites and the copies of the core; it words the reasons of the core and names the capability of the operator for a screen of the migrations, and drops the tables of the core as a plugin is deleted. the classes of the core load once the core has booted, at `after_setup_theme` (`mihratsiia_core_loaded`): code that runs before calls it from a callback of that action
 
 `final class Core`
 
@@ -17,6 +17,36 @@ Core::migrator(): Migrator
 the migrator of this process, for code outside the core, which cannot be handed one
 
 returns [`Migrator`](../running/migrator.md)
+
+### `statusReader()`
+
+```php
+Core::statusReader(): StatusReader
+```
+
+the status reader of this process, which tells code outside the core where the migrations of the extensions stand
+
+returns [`StatusReader`](../running/status-reader.md)
+
+### `rollbackControl()`
+
+```php
+Core::rollbackControl(): RollbackControl
+```
+
+the control of the rollbacks of this process, which undoes a migrate run or a whole job, and tells beforehand what that would undo, for code outside the core
+
+returns [`RollbackControl`](../running/rollback-control.md)
+
+### `seeder()`
+
+```php
+Core::seeder(): Seeder
+```
+
+the seeder of this process, which lists, runs and creates the seeds of the extensions for code outside the core: data for development, a demonstration or tests
+
+returns [`Seeder`](../seeds/seeder.md)
 
 ### `jobControl()`
 
@@ -34,7 +64,7 @@ returns [`JobControl`](../jobs/job-control.md)
 Core::history(): History
 ```
 
-the history of the runs of this process, which reads the runs of every site and what each migration came to in one for code outside the core
+the history of the runs of this process, which reads the runs of every site, what each migration came to in one and what the runs of a job came to, for code outside the core
 
 returns [`History`](../history/history.md)
 
@@ -44,7 +74,7 @@ returns [`History`](../history/history.md)
 Core::sites(array<string, mixed>|null $filter = null, list<string> $sort = [], int $offset = 0, int|null $limit = null): Page<SiteRecord>
 ```
 
-the sites of the network of this process, a window at a time, and how many the filter keeps, as the sites list of the REST API and `wp mihratsiia site list` read them; what a module keeps of a site is read from that module by the id of the site, as `Migrator::statusSummaries()` does. the filter is written as a job of the REST API writes its sites, decoded to arrays, as `['url' => ['@containsi' => 'shop']]`, and the sort names the fields to sort on, each descending where it starts with `-`, as `['-url']`; the id ends every order
+the sites of the network of this process, a window at a time, and how many the filter keeps, as the sites list of the REST API and `wp mihratsiia site list` read them; what a module keeps of a site is read from that module by the id of the site, as `StatusReader::summaries()` does. the filter is written as a job of the REST API writes its sites, decoded to arrays, as `['url' => ['@containsi' => 'shop']]`, and the sort names the fields to sort on, each descending where it starts with `-`, as `['-url']`; the id ends every order
 
 parameters:
 

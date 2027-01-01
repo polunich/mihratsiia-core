@@ -22,27 +22,26 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Domain\Entries;
 
+use LogicException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 
 /**
  * @internal the rows of the ledger that stand for extensions on a target,
- *           read as if every baseline were recorded: where the baseline
- *           of an extension stands in for its rows
- *           (`Baselines::declaredWhilePending()`) and the target has none
- *           of it, the entries the baseline declares, so an extension
- *           that moved here does not look all pending before its first
- *           migrate run records them
+ *           read as if every baseline were recorded:
+ *           where the baseline of an extension stands in for its rows
+ *           and the target has none of it, the entries the baseline declares,
+ *           so an extension that moved here does not look all pending
+ *           before its first migrate run records them
  */
 final readonly class RecordedRows
 {
     /**
-     * @param array<
-     *     string,
-     *     array<string, array<string, Entry>>,
-     * > $declared by extension id, the entries of each baseline not recorded
-     *             yet, as `Baselines::entriesOf()` gives them
+     * @param array<string, DeclaredEntries> $declared by extension id,
+     *                                                 the entries
+     *                                                 of each baseline
+     *                                                 not recorded yet
      */
     public function __construct(
         private Entries $entries,
@@ -55,6 +54,8 @@ final readonly class RecordedRows
      * @return array<string, array<string, Entry>> by extension id,
      *                                             then by migration name
      *
+     * @throws LogicException when the target is a site that a baseline
+     *                        not recorded yet was not read for
      * @throws DatabaseException
      */
     public function at(Target $target, array $extensionIds): array
@@ -65,7 +66,7 @@ final readonly class RecordedRows
             $declared = $this->declared[$extensionId->value] ?? null;
 
             if (null !== $declared) {
-                $rows[$extensionId->value] ??= $declared[$target->key()] ?? [];
+                $rows[$extensionId->value] ??= $declared->at($target);
             }
         }
 

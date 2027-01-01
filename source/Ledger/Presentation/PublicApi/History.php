@@ -30,6 +30,7 @@ use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Conclusion;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunReader;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\NotFoundException;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\RunOutcome;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Reports\RunCounts;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Run;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunFields;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
@@ -178,6 +179,50 @@ final readonly class History
         );
     }
 
+    /**
+     * what the runs of each job named came to, summed over its sites,
+     * by job id, as the REST API and WP-CLI tell it beside the job;
+     * a job none of whose runs finished has none, nor has a check,
+     * which makes no run
+     *
+     * @param list<int> $jobIds
+     *
+     * @return array<int, RunCounts>
+     *
+     * @throws InvalidArgumentException when an id breaks its rule: 1 or more
+     * @throws DatabaseException
+     */
+    public function jobCounts(array $jobIds): array
+    {
+        return $this->reader->countsOfJobs(
+            array_map(static fn(int $id): JobId => new JobId($id), $jobIds),
+        );
+    }
+
+    /**
+     * what the runs of a job came to on each site named, by site id;
+     * a site where none of them finished has none
+     *
+     * @param list<int> $siteIds
+     *
+     * @return array<int, RunCounts>
+     *
+     * @throws InvalidArgumentException when an id breaks its rule
+     *                                  (`SiteId`): 1 or more
+     * @throws DatabaseException
+     */
+    public function jobSiteCounts(int $jobId, array $siteIds): array
+    {
+        $job = new JobId($jobId);
+
+        return $this->reader->countsOfJobSites(
+            array_map(
+                static fn(int $siteId): array => [$job, new SiteId($siteId)],
+                $siteIds,
+            ),
+        )[$jobId] ?? [];
+    }
+
     private static function record(Run $run): RunRecord
     {
         return new RunRecord(
@@ -209,6 +254,7 @@ final readonly class History
             $outcome->runId->value,
             $outcome->migrationId,
             $outcome->target,
+            $outcome->targetCount,
             $outcome->result,
             $outcome->durationMilliseconds,
             $outcome->error,

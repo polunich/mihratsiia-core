@@ -39,7 +39,8 @@ enum StopCause: string
     case LockHeld = 'lock held';
 
     /**
-     * the call of a site failed (`JobSiteState::Failed`)
+     * the call of a site failed (`JobSiteState::Failed`),
+     * or what its work came to stopped the job
      */
     case Failure = 'failure';
 

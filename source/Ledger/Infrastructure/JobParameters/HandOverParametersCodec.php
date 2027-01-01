@@ -25,6 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\ParametersCodec;
+use Polunich\Mihratsiia\Core\Job\Infrastructure\StoredMembers;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverParameters;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Filter;
@@ -57,7 +58,7 @@ final readonly class HandOverParametersCodec implements ParametersCodec
         return [
             'siteId'      => $parameters->siteId->value,
             'extensionId' => $parameters->extensionId->value,
-            'limits'      => JobParameterMembers::limits($parameters->limits),
+            'limits'      => StoredMembers::limits($parameters->limits),
         ];
     }
 
@@ -67,11 +68,11 @@ final readonly class HandOverParametersCodec implements ParametersCodec
         ?Filter $siteFilter,
     ): HandOverParameters {
         return new HandOverParameters(
-            new SiteId(JobParameterMembers::integer($stored['siteId'] ?? null)),
+            new SiteId(StoredMembers::integer($stored['siteId'] ?? null)),
             new ExtensionId(
-                JobParameterMembers::text($stored['extensionId'] ?? null),
+                StoredMembers::text($stored['extensionId'] ?? null),
             ),
-            JobParameterMembers::limitsOf($stored['limits'] ?? null),
+            StoredMembers::limitsOf($stored['limits'] ?? null),
         );
     }
 }

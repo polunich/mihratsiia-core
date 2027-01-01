@@ -32,6 +32,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Events\RunFinished;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Events\RunStarted;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Outcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Outcomes;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\RunOutcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Reports\Report;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Reports\RunCounts;
@@ -40,6 +41,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunKind;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Runs;
 use Polunich\Mihratsiia\Core\Migration\Domain\Area;
+use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\EventBus;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
@@ -138,6 +140,17 @@ final readonly class RunHistory
     }
 
     /**
+     * the migrate run that a rollback of the job undid in a process
+     * of this site, as far as it came; null where none began
+     *
+     * @throws DatabaseException
+     */
+    public function undoneId(JobId $jobId): ?RunId
+    {
+        return $this->runs->undoneId($jobId, $this->sites->servedId());
+    }
+
+    /**
      * @throws DatabaseException
      */
     public function record(RunId $id, Outcome|RunOutcome $outcome): void
@@ -167,6 +180,37 @@ final readonly class RunHistory
         Closure $change,
     ): void {
         $this->keepAll($id, [$outcome], $change);
+    }
+
+    /**
+     * a change of every target that recorded the migration,
+     * kept with the outcome that tells how many targets it changed,
+     * or not at all, as `keep()` keeps one
+     *
+     * @param Closure(): int $change the write of the ledger,
+     *                               which opens no unit of work of its own
+     *                               and answers how many targets it changed
+     *
+     * @param-immediately-invoked-callable $change
+     *
+     * @return int how many targets the change changed
+     *
+     * @throws DatabaseException
+     */
+    public function keepOverTargets(
+        RunId $id,
+        MigrationId $migrationId,
+        Result $result,
+        Closure $change,
+    ): int {
+        return $this->unitOfWork->run(
+            fn(): int => $this->changeAndRecordTargets(
+                $id,
+                $migrationId,
+                $result,
+                $change,
+            ),
+        );
     }
 
     /**
@@ -285,9 +329,9 @@ final readonly class RunHistory
     ): Report {
         $run = Run::begun(
             $id,
-            $this->networks->ownId(),
+            $this->networks->servedId(),
             $kind,
-            $this->sites->ownId(),
+            $this->sites->servedId(),
             $origin,
             $jobId,
             $undoneRunId,
@@ -305,6 +349,30 @@ final readonly class RunHistory
         );
 
         return $report;
+    }
+
+    /**
+     * @param Closure(): int $change
+     *
+     * @param-immediately-invoked-callable $change
+     *
+     * @return int how many targets the change changed
+     *
+     * @throws DatabaseException
+     */
+    private function changeAndRecordTargets(
+        RunId $id,
+        MigrationId $migrationId,
+        Result $result,
+        Closure $change,
+    ): int {
+        $targetCount = $change();
+
+        $this->outcomes->add(
+            RunOutcome::overTargets($id, $migrationId, $result, $targetCount),
+        );
+
+        return $targetCount;
     }
 
     /**
@@ -332,14 +400,11 @@ final readonly class RunHistory
      */
     private function finish(Run $run, Report $report): void
     {
-        // a run of another kind has no time limit to stop it halfway
-        $isComplete = RunKind::Migrate === $run->kind
-            ? $report->isComplete()
-            : null;
-
         $this->runs->save(
             $run->finished(
-                isComplete: $isComplete,
+                isComplete: $run->kind->hasTimeLimit()
+                    ? $report->isComplete()
+                    : null,
                 counts: RunCounts::of($report),
                 refusals: $report->refusals(),
                 finishTime: $this->clock->now(),

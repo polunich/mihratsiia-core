@@ -26,12 +26,14 @@ use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunHistory;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Ownership;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\ForgottenTarget;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairedMigration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Repair\RepairReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\RunOutcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Run;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunKind;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Skips\Skips;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
@@ -51,9 +53,6 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Lock\InstallationLock;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Origin;
-use Polunich\Mihratsiia\Core\Shared\Domain\Sites\NetworkId;
-use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
-use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 
 /**
  * makes the ledger agree with the files on disk
@@ -89,9 +88,8 @@ final readonly class Repair
         private Registry $registry,
         private Files $files,
         private Entries $entries,
+        private Skips $skips,
         private InstallationLock $installationLock,
-        private Sites $sites,
-        private Networks $networks,
         private RunHistory $history,
         private Ownership $ownership,
     ) {}
@@ -168,7 +166,7 @@ final readonly class Repair
 
         $scan = Scan::of($this->registry, $this->files, $extensions);
         $scan = $scan->refusing(
-            $this->ownership->claim($scan->extensions()),
+            $this->ownership->claim($scan->available->extensions()),
         );
 
         return $this->history->execute(
@@ -217,27 +215,31 @@ final readonly class Repair
             $label       = $migrationId->label();
 
             if (! $status->isOnDisk) {
-                if (! isset($deleted[$label])) {
-                    $this->markDeleted($run->id, $migrationId);
-
-                    $deleted[$label] = $migrationId;
-                }
+                $deleted[$label] ??= $this->markDeleted(
+                    $run->id,
+                    $migrationId,
+                );
 
                 continue;
             }
 
             if (null !== $status->fileFailure) {
-                $refusals[] = new Refusal($label, $status->fileFailure);
+                $refusals[] = Refusal::ofMigration(
+                    $migrationId,
+                    $status->fileFailure,
+                );
 
                 continue;
             }
 
             $checksum = $status->fileChecksum;
 
-            if (null !== $checksum && ! isset($realigned[$label])) {
-                $this->realign($run->id, $migrationId, $checksum);
-
-                $realigned[$label] = $migrationId;
+            if (null !== $checksum) {
+                $realigned[$label] ??= $this->realign(
+                    $run->id,
+                    $migrationId,
+                    $checksum,
+                );
             }
         }
 
@@ -255,13 +257,18 @@ final readonly class Repair
      *
      * @throws DatabaseException
      */
-    private function markDeleted(RunId $runId, MigrationId $migrationId): void
-    {
-        $this->history->keep(
+    private function markDeleted(
+        RunId $runId,
+        MigrationId $migrationId,
+    ): RepairedMigration {
+        $targetCount = $this->history->keepOverTargets(
             $runId,
-            new RunOutcome($runId, $migrationId, null, Result::Deleted),
-            fn() => $this->entries->markDeleted($migrationId),
+            $migrationId,
+            Result::Deleted,
+            fn(): int => $this->entries->markDeleted($migrationId),
         );
+
+        return new RepairedMigration($migrationId, $targetCount);
     }
 
     /**
@@ -274,16 +281,20 @@ final readonly class Repair
         RunId $runId,
         MigrationId $migrationId,
         Checksum $checksum,
-    ): void {
-        $this->history->keep(
+    ): RepairedMigration {
+        $targetCount = $this->history->keepOverTargets(
             $runId,
-            new RunOutcome($runId, $migrationId, null, Result::Realigned),
-            fn() => $this->entries->realign($migrationId, $checksum),
+            $migrationId,
+            Result::Realigned,
+            fn(): int => $this->entries->realign($migrationId, $checksum),
         );
+
+        return new RepairedMigration($migrationId, $targetCount);
     }
 
     /**
-     * the rows of each site and network that no longer exists dropped
+     * the rows of each site and network that no longer exists dropped,
+     * and its skips, of which no outcome tells
      *
      * @param non-empty-list<TargetKind> $targetKinds
      *
@@ -295,16 +306,34 @@ final readonly class Repair
     {
         $forgotten = [];
 
-        foreach ($this->entries->targets() as $target) {
-            if (
-                in_array($target->kind(), $targetKinds, true)
-                && $this->isGone($target)
-            ) {
-                $forgotten[] = $this->forgetTarget($runId, $target);
-            }
+        $ofEntries = self::ofKinds($targetKinds, $this->entries->goneTargets());
+
+        foreach ($ofEntries as $target) {
+            $forgotten[] = $this->forgetTarget($runId, $target);
+        }
+
+        $ofSkips = self::ofKinds($targetKinds, $this->skips->goneTargets());
+
+        foreach ($ofSkips as $target) {
+            $this->skips->removeTarget($target);
         }
 
         return $forgotten;
+    }
+
+    /**
+     * @param non-empty-list<TargetKind> $targetKinds
+     * @param list<Target> $targets
+     *
+     * @return list<Target>
+     */
+    private static function ofKinds(array $targetKinds, array $targets): array
+    {
+        return array_values(array_filter(
+            $targets,
+            static fn(Target $target): bool
+                => in_array($target->kind(), $targetKinds, true),
+        ));
     }
 
     /**
@@ -335,22 +364,6 @@ final readonly class Repair
     }
 
     /**
-     * @throws DatabaseException
-     */
-    private function isGone(Target $target): bool
-    {
-        if ($target->isSite()) {
-            return ! $this->sites->exists($target->siteId);
-        }
-
-        return ! array_any(
-            $this->networks->ids(),
-            static fn(NetworkId $networkId): bool
-                => $target->networkId?->equals($networkId) ?? true,
-        );
-    }
-
-    /**
      * where each selected migration of the readable extensions is invalid,
      * read from the rows that froze a checksum, one row of each checksum
      * (`Entries::frozenEntries()`). one that another network alone froze
@@ -369,11 +382,16 @@ final readonly class Repair
         array $targetKinds,
     ): array {
         $invalid = [];
+        $rows    = [];
 
-        foreach ($scan->availableMigrations as $migrations) {
-            foreach ($this->entries->frozenEntries(
-                [$migrations->extension->id],
-            ) as $row) {
+        foreach (
+            $this->entries->frozenEntries($scan->available->ids()) as $row
+        ) {
+            $rows[$row->id->migrationId->extensionId->value][] = $row;
+        }
+
+        foreach ($scan->available as $id => $migrations) {
+            foreach ($rows[$id] ?? [] as $row) {
                 $name   = $row->id->migrationId->migrationName;
                 $file   = $migrations->file($name);
                 $status = StatusEntry::of($row->id, $file, $row);

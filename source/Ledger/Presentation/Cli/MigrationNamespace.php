@@ -24,19 +24,20 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Cli;
 
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Extensions\ForgetExtension;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Extensions\HandOverExtension;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\MigrateSites;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\RepairLedger;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\RollBackRun;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrate\MigrateSites;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\CreateMigration;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations\ShowStatus;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\CheckSites;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\NetworkOverviewNamespace;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\SiteOverviewNamespace;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Repair\RepairLedger;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\RollBack\RollBackRun;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\OutcomeNamespace;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\RunNamespace;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\CommandNamespace;
 
 /**
- * applies and inspects the database migrations of installed plugins and themes
+ * applies, inspects and creates the database migrations of plugins and themes
  *
  * a process works for the network and for its own site, the one `--url` names:
  * a site migration runs where the code of its site is loaded. a migrate run,
@@ -50,7 +51,8 @@ use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\CommandNamespace;
  * a site WordPress blocks, archived, spam or deleted, is served
  * where `--url` or `--site-filter` names it. each other site is served
  * by a process of its own, one after another, as `wp core update-db --network`
- * does. this process prints what each site did
+ * does. this process prints what each site did. creating a migration writes
+ * its file and is no job
  */
 final class MigrationNamespace extends CommandNamespace
 {
@@ -61,9 +63,10 @@ final class MigrationNamespace extends CommandNamespace
     public const string NAME = 'migration';
 
     /**
-     * the commands of an operator by their names below the namespace,
-     * each the class WP-CLI invokes: what reads first, then what changes,
-     * then the groups, which read the overviews and the history
+     * the commands by their names below the namespace, each the class
+     * WP-CLI invokes: what reads first, then what an operator changes,
+     * then what the author of an extension creates, then the groups,
+     * which read the overviews and the history
      *
      * @var array<string, class-string>
      */
@@ -75,6 +78,7 @@ final class MigrationNamespace extends CommandNamespace
         'rollback'                     => RollBackRun::class,
         'hand-over'                    => HandOverExtension::class,
         'forget'                       => ForgetExtension::class,
+        'create'                       => CreateMigration::class,
         NetworkOverviewNamespace::NAME => NetworkOverviewNamespace::class,
         SiteOverviewNamespace::NAME    => SiteOverviewNamespace::class,
         RunNamespace::NAME             => RunNamespace::class,

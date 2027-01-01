@@ -25,6 +25,7 @@ namespace Polunich\Mihratsiia\Core\App\Application;
 use Closure;
 use Polunich\Mihratsiia\Core\App\Domain\UninstallReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Ownership;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\AutomaticExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Owner;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\InstallationLock;
@@ -33,9 +34,11 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 
 /**
  * drops every table of the core, with what the ledger keeps of each extension,
- * unless the plugin, must-use plugin or theme of an extension is installed
- * and does not leave: its code would find the ledger empty
- * and apply its migrations again over what they made.
+ * unless the code of an extension would find the ledger empty
+ * and apply its migrations again over what they made:
+ * the plugin, must-use plugin or theme of the extension
+ * is installed and stays, or it migrates automatically
+ * and is not deleted with the drop.
  * the check and the drop hold the locks of every network
  * and of the installation (`InstallationLock`), so no run writes between them
  *
@@ -50,13 +53,18 @@ final readonly class UninstallTables
     public function __construct(
         private InstallationLock $installationLock,
         private Ownership $ownership,
+        private AutomaticExtensions $automaticExtensions,
         private Closure $dropTables,
     ) {}
 
     /**
-     * @param list<Owner> $leavingOwners the plugins, must-use plugins
-     *                                   and themes that leave after the drop,
+     * @param list<Owner> $deletedOwners the plugins, must-use plugins
+     *                                   and themes whose files go
+     *                                   with the drop, in the same process,
      *                                   whose extensions refuse nothing
+     * @param list<Owner> $leavingOwners those deleted at some time after it,
+     *                                   whose extensions refuse the drop
+     *                                   where they migrate automatically
      * @param int $lockWaitSeconds how long to wait
      *                             for another process to let go of the lock
      *
@@ -66,24 +74,38 @@ final readonly class UninstallTables
      * @throws DatabaseException
      */
     public function __invoke(
+        array $deletedOwners,
         array $leavingOwners,
         int $lockWaitSeconds,
     ): UninstallReport {
         return $this->installationLock->runHoldingEveryNetwork(
-            fn(): UninstallReport => $this->dropHolding($leavingOwners),
+            fn(): UninstallReport => $this->dropHolding(
+                $deletedOwners,
+                $leavingOwners,
+            ),
             $lockWaitSeconds,
         );
     }
 
     /**
+     * @param list<Owner> $deletedOwners
      * @param list<Owner> $leavingOwners
      *
      * @throws DatabaseException
      */
-    private function dropHolding(array $leavingOwners): UninstallReport
-    {
-        $refusals = $this->ownership->refusalsToDrop($leavingOwners);
-        $gone     = $this->ownership->goneExtensionIds();
+    private function dropHolding(
+        array $deletedOwners,
+        array $leavingOwners,
+    ): UninstallReport {
+        $refusals = [
+            ...$this->ownership->refusalsToDrop(
+                [...$deletedOwners, ...$leavingOwners],
+            ),
+            ...$this->automaticExtensions->refusalsToDrop(
+                $this->ownership->installedExtensionIds($leavingOwners),
+            ),
+        ];
+        $gone = $this->ownership->goneExtensionIds();
 
         if ([] === $refusals) {
             ($this->dropTables)();

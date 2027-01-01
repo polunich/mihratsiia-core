@@ -48,11 +48,5 @@ final readonly class DistinctRegistration
          * null where that code does not, or is not the whole code of its site
          */
         public ?SiteId $processSiteId = null,
-        /**
-         * a site other than `$processSiteId` whose last check keeps
-         * the registration, as it was read; null where none does,
-         * which leaves `$variants` empty
-         */
-        public ?SiteId $keeperSiteId = null,
     ) {}
 }

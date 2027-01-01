@@ -155,7 +155,7 @@ final readonly class JobSite
     /**
      * the site as the answer of its process leaves it,
      * read by the kind of the job: completed where the work is done,
-     * running to be called again where the job calls its sites again
+     * running to be called again where the job goes on, calls its sites again
      * and the call moved the work on, incomplete otherwise
      *
      * @param bool $callsSitesAgain as the parameters of the job tell it
@@ -166,8 +166,12 @@ final readonly class JobSite
         DateTimeImmutable $time,
     ): self {
         [$state, $reason] = match (true) {
-            $answer->isComplete => [JobSiteState::Completed, null],
-            ! $callsSitesAgain  => [
+            $answer->isComplete          => [JobSiteState::Completed, null],
+            null !== $answer->stopReason => [
+                JobSiteState::Incomplete,
+                $answer->stopReason,
+            ],
+            ! $callsSitesAgain => [
                 JobSiteState::Incomplete,
                 new Reason(self::CALLED_ONCE),
             ],

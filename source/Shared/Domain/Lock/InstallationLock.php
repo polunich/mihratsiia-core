@@ -76,7 +76,7 @@ final readonly class InstallationLock
     public function runExclusively(callable $work, int $waitSeconds = 0): mixed
     {
         return $this->runHolding(
-            [$this->networks->ownId()],
+            [$this->networks->servedId()],
             $work,
             LockWait::start($this->clock, $waitSeconds),
         );
@@ -122,8 +122,8 @@ final readonly class InstallationLock
      */
     private function everyNetworkId(): array
     {
-        $ownId = $this->networks->ownId();
-        $ids   = [$ownId->value => $ownId];
+        $servedId = $this->networks->servedId();
+        $ids      = [$servedId->value => $servedId];
 
         foreach ($this->networks->ids() as $networkId) {
             $ids[$networkId->value] = $networkId;
@@ -160,7 +160,7 @@ final readonly class InstallationLock
         }
 
         $lock = $this->lock->forNetwork($networkId);
-        $held = $networkId->equals($this->networks->ownId())
+        $held = $networkId->equals($this->networks->servedId())
             ? $lock->take($wait->remainingSeconds())
             : self::takeFromOthers($lock, $wait);
 

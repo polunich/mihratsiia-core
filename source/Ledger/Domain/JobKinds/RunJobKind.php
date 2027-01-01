@@ -138,7 +138,7 @@ final readonly class RunJobKind implements Kind
 
     /**
      * a run is done once it went through everything it had to,
-     * a migrate run stopped at its time limit being called again
+     * a migrate run or a rollback stopped at its time limit being called again
      * where it moved its work on;
      * the site comes to what the run did (`Report::conclusion()`)
      */

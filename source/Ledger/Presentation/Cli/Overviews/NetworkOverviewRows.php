@@ -52,8 +52,9 @@ final readonly class NetworkOverviewRows extends Rows
             . ' migration',
         'invalid_site_count' => 'the sites whose last check found an applied'
             . ' migration a migrate run refuses its extension over',
-        'refused_site_count' => 'the sites whose last check found a refused'
-            . ' extension that holds back a migration of the site',
+        'refused_site_count' => 'the sites whose last check found'
+            . ' an extension or a migration refused, which holds back'
+            . ' a migration of the site',
         'unreached_site_count' => 'the sites whose status summary holds'
             . ' an `error`: no process of theirs could be asked, and none'
             . ' checked the site since',
@@ -70,7 +71,8 @@ final readonly class NetworkOverviewRows extends Rows
             . ' of the installation and of the network a migrate run refuses'
             . ' their extension over, as they stand now',
         'network_refusal_count' => 'the extensions every site that registers'
-            . ' them refuses to run, which hold back a migration'
+            . ' them refuses to run, and the migrations refused because one'
+            . ' they need is not applied, which hold back a migration'
             . ' of the installation or of the network',
     ];
 

@@ -25,7 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews;
 use Closure;
 use DateTimeInterface;
 use Override;
-use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStatusSummaries;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Summaries\ToldSummary;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Columns;
@@ -54,19 +54,20 @@ final readonly class StatusSummaryColumns implements Columns
     {
         return [
             'outstanding_count' => 'the migrations of the site a migrate run'
-                . ' would apply, as a process of the site last checked them:'
-                . ' in the state `pending`, `failed`, `running` (a migrate'
-                . ' run that died), `paused` or `outdated`, or `deleted`'
-                . ' with the file back; `failed_count` tells the failed ones'
-                . ' among them. empty where only why the site could not be'
-                . ' asked is kept',
+                . ' would apply (`is_outstanding` of'
+                . ' `wp mihratsiia migration status`), as a process'
+                . ' of the site last checked them;'
+                . ' `failed_count` tells the failed ones among them.'
+                . ' empty where only why the site could not be asked'
+                . ' is kept',
             'failed_count' => 'the migrations of the site in the state'
                 . ' `failed`; the next migrate run tries them again',
             'invalid_count' => 'the applied migrations of the site whose'
                 . ' checksum is `mismatched`; a migrate run refuses their'
                 . ' extension until a repair',
-            'refusal_count' => 'the extensions a migrate run of the site'
-                . ' would refuse that hold back a migration of the site',
+            'refusal_count' => 'the extensions and migrations a migrate run'
+                . ' of the site would refuse, which hold back a migration'
+                . ' of the site',
             'check_time' => 'when a process of the site last checked it,'
                 . ' which the counts are as old as, as'
                 . ' `2026-01-31T12:00:00+00:00`',

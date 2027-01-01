@@ -28,10 +28,9 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\RunOutcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
-use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\TargetColumns;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Column;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
@@ -74,6 +73,7 @@ final readonly class WpdbOutcomes implements Outcomes
             . ' `target_kind` varchar(' . Column::ENUM_VALUE_CAPACITY_BYTES
             . ') ' . Column::IDENTIFIER_CHARSET . ' DEFAULT NULL,'
             . ' `target_id` bigint(20) unsigned DEFAULT NULL,'
+            . ' `target_count` bigint(20) unsigned DEFAULT NULL,'
             . ' `result` varchar(' . Column::ENUM_VALUE_CAPACITY_BYTES . ') '
             . Column::IDENTIFIER_CHARSET . ' NOT NULL,'
             . ' `duration_milliseconds` bigint(20) unsigned NOT NULL DEFAULT 0,'
@@ -84,6 +84,8 @@ final readonly class WpdbOutcomes implements Outcomes
             . ' CONSTRAINT %i CHECK ((`target_kind` IS NULL)'
             . ' = (`target_id` IS NULL)'
             . " AND (`target_kind` = 'installation') = (`target_id` = 0)),"
+            . ' CONSTRAINT %i CHECK (`target_count` IS NULL'
+            . ' OR `target_kind` IS NULL),'
             . " CONSTRAINT %i CHECK ((`result` = 'failed')"
             . ' = (`error` IS NOT NULL)'
             . ' AND (`error` IS NULL OR JSON_VALID(`error`))),'
@@ -93,11 +95,38 @@ final readonly class WpdbOutcomes implements Outcomes
             . ')',
             [
                 $connection->checkName('mihratsiia_outcome_target'),
+                $connection->checkName('mihratsiia_outcome_target_count'),
                 $connection->checkName('mihratsiia_outcome_error'),
                 $connection->checkName('mihratsiia_outcome_messages'),
                 $connection->tableName(WpdbRuns::NAME),
             ],
         );
+    }
+
+    /**
+     * the upgrade that adds `target_count`: the count of an outcome kept
+     * before it is not known, and stays null.
+     * a table that has the column, or is not there, is left as it is
+     *
+     * @throws DatabaseException
+     */
+    public static function addTargetCount(Connection $connection): void
+    {
+        $name    = $connection->tableName(self::NAME);
+        $columns = $connection->columnsOf($name);
+
+        if ([] === $columns || in_array('target_count', $columns, true)) {
+            return;
+        }
+
+        $connection->write($connection->prepare(new Fragment(
+            'ALTER TABLE %i'
+                . ' ADD COLUMN `target_count` bigint(20) unsigned DEFAULT NULL'
+                . ' AFTER `target_id`,'
+                . ' ADD CONSTRAINT %i CHECK (`target_count` IS NULL'
+                . ' OR `target_kind` IS NULL)',
+            [$name, $connection->checkName('mihratsiia_outcome_target_count')],
+        )));
     }
 
     public function name(): string
@@ -111,9 +140,9 @@ final readonly class WpdbOutcomes implements Outcomes
         $this->schema->ensure();
         $this->connection->write($this->connection->prepare(new Fragment(
             'INSERT INTO %i (`run_id`, `extension_id`, `migration_name`,'
-                . ' `target_kind`, `target_id`, `result`,'
+                . ' `target_kind`, `target_id`, `target_count`, `result`,'
                 . ' `duration_milliseconds`, `error`, `messages`)'
-            . ' VALUES (%d, %s, %s, %s, %s, %s, %d, %s, %s)',
+            . ' VALUES (%d, %s, %s, %s, %s, %s, %s, %d, %s, %s)',
             [
                 $this->name(),
                 $outcome->runId->value,
@@ -121,16 +150,15 @@ final readonly class WpdbOutcomes implements Outcomes
                 $outcome->migrationId->migrationName->value,
                 $outcome->target?->kind()->value,
                 $outcome->target?->id(),
+                $outcome->targetCount,
                 $outcome->result->value,
                 $outcome->durationMilliseconds,
                 JsonColumn::encodedReason(
                     $outcome->error,
                     Column::TEXT_CAPACITY_BYTES,
                 ),
-                JsonColumn::encodedList(
+                JsonColumn::encodedLines(
                     $outcome->messages,
-                    static fn(int $count): string
-                        => sprintf('(%d more line(s) were left out)', $count),
                     Column::MEDIUMTEXT_CAPACITY_BYTES,
                 ),
             ],
@@ -179,52 +207,23 @@ final readonly class WpdbOutcomes implements Outcomes
     {
         return new RunOutcome(
             new RunId($row->integer('run_id')),
-            new MigrationId(
-                new ExtensionId($row->text('extension_id')),
-                new MigrationName($row->text('migration_name')),
-            ),
+            EntryColumns::migrationId($row),
             self::target($row),
             Result::from($row->text('result')),
             $row->integer('duration_milliseconds'),
             $row->nullableReason('error'),
-            self::messages($row),
+            JsonColumn::decodedTexts(
+                'messages',
+                $row->nullableText('messages'),
+            ),
+            $row->nullableInteger('target_count'),
         );
     }
 
     private static function target(Row $row): ?Target
     {
-        $kind = $row->nullableText('target_kind');
-
-        return null === $kind
+        return null === $row->nullableText('target_kind')
             ? null
-            : Target::of(TargetKind::from($kind), $row->integer('target_id'));
-    }
-
-    /**
-     * the lines a migration logged, as the column keeps them
-     *
-     * @return list<string>
-     *
-     * @throws DatabaseException when `messages` holds no JSON,
-     *                           or no list of texts
-     */
-    private static function messages(Row $row): array
-    {
-        $messages = JsonColumn::decodedList(
-            'messages',
-            $row->nullableText('messages'),
-        );
-
-        $texts = [];
-
-        foreach ($messages as $message) {
-            if (! is_string($message)) {
-                throw JsonColumn::unreadable('messages');
-            }
-
-            $texts[] = $message;
-        }
-
-        return $texts;
+            : TargetColumns::target($row);
     }
 }

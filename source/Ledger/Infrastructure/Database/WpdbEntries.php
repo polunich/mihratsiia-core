@@ -22,20 +22,24 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\Database;
 
+use DateTimeImmutable;
+use IteratorAggregate;
+use LogicException;
 use Override;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entry;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Scope;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\State;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
+use Polunich\Mihratsiia\Core\Migration\Domain\Batched;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\Checksum;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
-use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\TargetColumns;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
+use Polunich\Mihratsiia\Core\Shared\Domain\JobId;
 use Polunich\Mihratsiia\Core\Shared\Domain\UnitOfWork;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Column;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
@@ -62,18 +66,44 @@ final readonly class WpdbEntries implements Entries
 
     private const string COLUMNS
         = '`extension_id`, `migration_name`, `target_kind`, `target_id`,'
-        . ' `state`, `checksum`, `run_id`, `start_time`,'
+        . ' `state`, `checksum`, `run_id`, `applying_run_id`, `start_time`,'
         . ' `finish_time`, `duration_milliseconds`, `error`, `progress`';
 
     /**
+     * a migration a run applied names that run, one rolling back names some,
+     * and one that failed does where a rollback of it began
+     */
+    private const string APPLYING_RUN_CHECK
+        = "CHECK ((`state` = 'applied' AND `applying_run_id` <=> `run_id`)"
+        . " OR (`state` = 'rolling back' AND `applying_run_id` IS NOT NULL)"
+        . " OR `state` = 'failed'"
+        . " OR (`state` NOT IN ('applied', 'rolling back')"
+        . ' AND `applying_run_id` IS NULL))';
+
+    /**
+     * the bytes of rows one statement of `addAll()` holds at most:
+     * those of the longest cursor, which the statement of a save holds
+     * in base64, a third longer. so a statement of rows is shorter
+     * than the longest one a save sends, and a server that takes
+     * the cursor takes the rows, while PHP holds one such statement
+     * at a time however many the entries are.
+     * a row is counted as `wpdb` prepares it, where a mark of 66 bytes
+     * stands for each `%` of a value until the statement is sent:
+     * never short, and a row counted past the bound alone
+     * goes in a statement of its own
+     */
+    private const int LONGEST_ROWS_BYTES = Batched::MAXIMUM_CURSOR_BYTES;
+
+    /**
      * @param UnitOfWork $unitOfWork the one of the process, which keeps
-     *                               the entries of `saveAll()` all or none
+     *                               the entries of `addAll()` all or none
      */
     public function __construct(
         private Connection $connection,
         private Schema $schema,
         private UnitOfWork $unitOfWork,
         private TargetScope $targetScope,
+        private RelyingRows $relyingRows,
     ) {}
 
     /**
@@ -85,7 +115,8 @@ final readonly class WpdbEntries implements Entries
      * down to the sites. by the key `frozen`, `frozenEntries()` reads
      * one entry for each migration, state, checksum and kind of target,
      * however many targets hold them.
-     * the run of the last attempt does not go while an entry names it
+     * neither the run of the last attempt nor the one that applied
+     * the migration goes while an entry names it
      */
     public static function table(Connection $connection): Table
     {
@@ -106,6 +137,7 @@ final readonly class WpdbEntries implements Entries
             . Column::IDENTIFIER_CHARSET
             . ' DEFAULT NULL,'
             . ' `run_id` bigint(20) unsigned DEFAULT NULL,'
+            . ' `applying_run_id` bigint(20) unsigned DEFAULT NULL,'
             . ' `start_time` datetime DEFAULT NULL,'
             . ' `finish_time` datetime DEFAULT NULL,'
             . ' `duration_milliseconds` bigint(20) unsigned NOT NULL DEFAULT 0,'
@@ -114,6 +146,7 @@ final readonly class WpdbEntries implements Entries
             . ' PRIMARY KEY (`extension_id`, `migration_name`,'
             . ' `target_kind`, `target_id`),'
             . ' KEY `run_id` (`run_id`),'
+            . ' KEY `applying_run_id` (`applying_run_id`),'
             . ' KEY `target` (`target_kind`, `target_id`),'
             . ' KEY `frozen` (`extension_id`, `migration_name`, `state`,'
             . ' `checksum`, `target_kind`, `target_id`),'
@@ -126,16 +159,76 @@ final readonly class WpdbEntries implements Entries
             . ' AND (`error` IS NULL OR JSON_VALID(`error`))),'
             . ' CONSTRAINT %i CHECK (`run_id` IS NOT NULL'
             . " OR `state` IN ('baseline', 'deleted')),"
-            . ' FOREIGN KEY (`run_id`) REFERENCES %i (`id`) ON DELETE RESTRICT'
+            . ' CONSTRAINT %i ' . self::APPLYING_RUN_CHECK . ','
+            . ' FOREIGN KEY (`run_id`) REFERENCES %i (`id`) ON DELETE RESTRICT,'
+            . ' FOREIGN KEY (`applying_run_id`) REFERENCES %i (`id`)'
+            . ' ON DELETE RESTRICT'
             . ')',
             [
                 $connection->checkName('mihratsiia_entry_target'),
                 $connection->checkName('mihratsiia_entry_finish'),
                 $connection->checkName('mihratsiia_entry_error'),
                 $connection->checkName('mihratsiia_entry_run'),
+                $connection->checkName('mihratsiia_entry_applying_run'),
+                $connection->tableName(WpdbRuns::NAME),
                 $connection->tableName(WpdbRuns::NAME),
             ],
         );
+    }
+
+    /**
+     * the upgrade that lets an entry tell the run that applied its migration
+     * beside that of the last attempt: the two are one where it is applied
+     * or rolling back, and a rollback that failed names the one it undid.
+     * a table that is not there is left so
+     *
+     * @throws DatabaseException
+     */
+    public static function addApplyingRun(Connection $connection): void
+    {
+        $name    = $connection->tableName(self::NAME);
+        $columns = $connection->columnsOf($name);
+
+        if ([] === $columns) {
+            return;
+        }
+
+        $runs  = $connection->tableName(WpdbRuns::NAME);
+        $check = $connection->checkName('mihratsiia_entry_applying_run');
+
+        // the check starts as one that the rows hold before they are filled,
+        // so an upgrade cut off anywhere finds one to replace
+        if (! in_array('applying_run_id', $columns, true)) {
+            $connection->write($connection->prepare(new Fragment(
+                'ALTER TABLE %i'
+                    . ' ADD COLUMN `applying_run_id` bigint(20) unsigned'
+                    . ' DEFAULT NULL AFTER `run_id`,'
+                    . ' ADD KEY `applying_run_id` (`applying_run_id`),'
+                    . ' ADD CONSTRAINT %i CHECK (`applying_run_id` IS NULL'
+                    . " OR `state` IN ('applied', 'rolling back', 'failed')),"
+                    . ' ADD FOREIGN KEY (`applying_run_id`)'
+                    . ' REFERENCES %i (`id`) ON DELETE RESTRICT',
+                [$name, $check, $runs],
+            )));
+        }
+
+        $connection->write($connection->prepare(new Fragment(
+            'UPDATE %i SET `applying_run_id` = `run_id`'
+                . ' WHERE `state` IN (%s, %s) AND `applying_run_id` IS NULL',
+            [$name, State::Applied->value, State::RollingBack->value],
+        )));
+        $connection->write($connection->prepare(new Fragment(
+            'UPDATE %i AS `entry` JOIN %i AS `run`'
+                . ' ON `run`.`id` = `entry`.`run_id`'
+                . ' SET `entry`.`applying_run_id` = `run`.`undone_run_id`'
+                . ' WHERE `entry`.`state` = %s',
+            [$name, $runs, State::Failed->value],
+        )));
+        $connection->write($connection->prepare(new Fragment(
+            'ALTER TABLE %i DROP CONSTRAINT %i, ADD CONSTRAINT %i '
+                . self::APPLYING_RUN_CHECK,
+            [$name, $check, $check],
+        )));
     }
 
     public function name(): string
@@ -189,16 +282,36 @@ final readonly class WpdbEntries implements Entries
     public function appliedBy(RunId $runId): array
     {
         return $this->entries(new Fragment(
-            'SELECT * FROM %i WHERE `run_id` = %d AND `state` IN (%s, %s)'
+            'SELECT * FROM %i WHERE `applying_run_id` = %d'
                 . ' ORDER BY `target_kind`, `target_id`, `extension_id`,'
                 . ' `migration_name`',
-            [
-                $this->name(),
-                $runId->value,
-                State::Applied->value,
-                State::RollingBack->value,
-            ],
+            [$this->name(), $runId->value],
         ));
+    }
+
+    #[Override]
+    public function lastRelying(
+        MigrationId $migrationId,
+        Target $target,
+        RunId|JobId|null $except,
+    ): ?Entry {
+        return $this->relying(
+            $migrationId,
+            $this->relyingRows->from($target, $except),
+            'ORDER BY `start_time` DESC, `target_kind`, `target_id` LIMIT 1',
+        );
+    }
+
+    #[Override]
+    public function firstRelying(
+        MigrationId $migrationId,
+        Target $target,
+    ): ?Entry {
+        return $this->relying(
+            $migrationId,
+            $this->relyingRows->from($target, null),
+            'ORDER BY `start_time`, `target_kind`, `target_id` LIMIT 1',
+        );
     }
 
     #[Override]
@@ -274,6 +387,26 @@ final readonly class WpdbEntries implements Entries
     }
 
     #[Override]
+    public function isRemoved(MigrationId $migrationId): bool
+    {
+        return $this->schema->bringUpForReading()
+            && null !== $this->connection->value(
+                $this->connection->prepare(new Fragment(
+                    'SELECT 1 FROM %i WHERE `extension_id` = %s'
+                        . ' AND `migration_name` = %s'
+                        . ' AND `state` IN (%s, %s) LIMIT 1',
+                    [
+                        $this->name(),
+                        $migrationId->extensionId->value,
+                        $migrationId->migrationName->value,
+                        State::Deleted->value,
+                        State::Replaced->value,
+                    ],
+                )),
+            );
+    }
+
+    #[Override]
     public function hasAnyOf(ExtensionId $extensionId, Scope $scope): bool
     {
         return $this->schema->bringUpForReading()
@@ -338,7 +471,7 @@ final readonly class WpdbEntries implements Entries
     }
 
     #[Override]
-    public function targets(): array
+    public function goneTargets(): array
     {
         if (! $this->schema->bringUpForReading()) {
             return [];
@@ -354,7 +487,7 @@ final readonly class WpdbEntries implements Entries
                             . ' WHERE',
                         [$this->name()],
                     ),
-                    $this->targetScope->of(Scope::Network),
+                    $this->targetScope->ofGone(),
                     'ORDER BY `target_kind`, `target_id`',
                 )),
             ),
@@ -404,26 +537,22 @@ final readonly class WpdbEntries implements Entries
      * called inside another unit of work, it is refused
      */
     #[Override]
-    public function saveAll(array $entries): void
+    public function addAll(array|IteratorAggregate $entries): void
     {
-        if ([] === $entries) {
-            return;
-        }
-
         $this->schema->ensure();
-        $this->unitOfWork->run(fn() => $this->writeAll($entries));
+        $this->unitOfWork->run(fn() => $this->insertAll($entries));
     }
 
     #[Override]
-    public function realign(MigrationId $migrationId, Checksum $checksum): void
+    public function realign(MigrationId $migrationId, Checksum $checksum): int
     {
         if (! $this->schema->bringUpForReading()) {
-            return;
+            return 0;
         }
 
         $states = self::freezingStates();
 
-        $this->writeWithinReach(new Fragment(
+        return $this->writeWithinReach(new Fragment(
             'UPDATE %i SET `checksum` = %s WHERE `extension_id` = %s'
                 . ' AND `migration_name` = %s AND `state` IN ('
                 . Connection::placeholders($states) . ') AND',
@@ -438,15 +567,76 @@ final readonly class WpdbEntries implements Entries
     }
 
     /**
-     * @param list<Entry> $entries
+     * inserts the rows of the entries into the table, which is up,
+     * as many in a statement as `LONGEST_ROWS_BYTES` holds, one at least.
+     * a row that is there fails its statement
      *
+     * @param iterable<Entry> $entries
+     *
+     * @throws LogicException when an entry holds a cursor
      * @throws DatabaseException
      */
-    private function writeAll(array $entries): void
+    private function insertAll(iterable $entries): void
     {
+        $rows = '';
+
         foreach ($entries as $entry) {
-            $this->write($entry);
+            $row = $this->row($entry);
+
+            $next = ',' . $row;
+
+            if (
+                '' !== $rows
+                && strlen($rows) + strlen($next) > self::LONGEST_ROWS_BYTES
+            ) {
+                $this->insert($rows);
+
+                $rows = '';
+            }
+
+            $rows .= '' === $rows ? $row : $next;
         }
+
+        if ('' !== $rows) {
+            $this->insert($rows);
+        }
+    }
+
+    /**
+     * @param string $rows rows as `row()` prepares them, with a comma between
+     *
+     * @throws DatabaseException when a row is there, or the statement
+     *                           is past what the server takes
+     */
+    private function insert(string $rows): void
+    {
+        $into = $this->connection->prepare(new Fragment(
+            'INSERT INTO %i (' . self::COLUMNS . ') VALUES',
+            [$this->name()],
+        ));
+
+        $this->connection->writeLong($into . ' ' . $rows);
+    }
+
+    /**
+     * the row of an entry as a statement of `insert()` lists it
+     *
+     * @throws LogicException when the entry holds a cursor,
+     *                        which takes a statement of its own (`write()`)
+     * @throws DatabaseException
+     */
+    private function row(Entry $entry): string
+    {
+        if (null !== $entry->progress) {
+            throw new LogicException(
+                'an entry that holds a cursor is kept by save(), not added among others',
+            );
+        }
+
+        return $this->connection->prepare(new Fragment(
+            '(%s, %s, %s, %d, %s, %s, %s, %s, %s, %s, %d, %s, NULL)',
+            [...EntryColumns::values($entry->id), ...self::fields($entry)],
+        ));
     }
 
     /**
@@ -469,26 +659,17 @@ final readonly class WpdbEntries implements Entries
      */
     private function write(Entry $entry): void
     {
-        $key    = self::key($entry->id);
-        $values = [
-            $entry->state->value,
-            $entry->checksum?->value,
-            $entry->runId?->value,
-            $entry->startTime,
-            $entry->finishTime,
-            $entry->durationMilliseconds,
-            JsonColumn::encodedReason(
-                $entry->error,
-                Column::TEXT_CAPACITY_BYTES,
-            ),
-        ];
+        $key    = EntryColumns::values($entry->id);
+        $values = self::fields($entry);
 
         $this->connection->write($this->connection->prepare(new Fragment(
             'INSERT INTO %i (' . self::COLUMNS
-                . ') VALUES (%s, %s, %s, %d, %s, %s, %s, %s, %s, %d, %s, NULL)'
+                . ') VALUES (%s, %s, %s, %d, %s, %s, %s, %s, %s, %s, %d, %s,'
+            . ' NULL)'
             . ' ON DUPLICATE KEY UPDATE `state` = %s, `checksum` = %s,'
-            . ' `run_id` = %s, `start_time` = %s, `finish_time` = %s,'
-            . ' `duration_milliseconds` = %d, `error` = %s, `progress` = NULL',
+            . ' `run_id` = %s, `applying_run_id` = %s, `start_time` = %s,'
+            . ' `finish_time` = %s, `duration_milliseconds` = %d,'
+            . ' `error` = %s, `progress` = NULL',
             [$this->name(), ...$key, ...$values, ...$values],
         )));
 
@@ -505,16 +686,17 @@ final readonly class WpdbEntries implements Entries
     }
 
     #[Override]
-    public function markDeleted(MigrationId $migrationId): void
+    public function markDeleted(MigrationId $migrationId): int
     {
         if (! $this->schema->bringUpForReading()) {
-            return;
+            return 0;
         }
 
         $states = self::freezingStates();
 
-        $this->writeWithinReach(new Fragment(
-            'UPDATE %i SET `state` = %s WHERE `extension_id` = %s'
+        return $this->writeWithinReach(new Fragment(
+            'UPDATE %i SET `state` = %s, `applying_run_id` = NULL'
+                . ' WHERE `extension_id` = %s'
                 . ' AND `migration_name` = %s AND `state` IN ('
                 . Connection::placeholders($states) . ') AND',
             [
@@ -533,11 +715,13 @@ final readonly class WpdbEntries implements Entries
      *
      * @param Fragment $statement one that ends where a condition follows
      *
+     * @return int the rows it changed
+     *
      * @throws DatabaseException
      */
-    private function writeWithinReach(Fragment $statement): void
+    private function writeWithinReach(Fragment $statement): int
     {
-        $this->connection->write($this->connection->prepare(Fragment::joined(
+        return $this->connection->write($this->connection->prepare(Fragment::joined(
             ' ',
             $statement,
             $this->targetScope->anyOf([Scope::Installation, Scope::Network]),
@@ -545,30 +729,15 @@ final readonly class WpdbEntries implements Entries
     }
 
     #[Override]
-    public function remove(EntryId $id): void
-    {
-        if (! $this->schema->bringUpForReading()) {
-            return;
-        }
-
-        $this->connection->write($this->connection->prepare(new Fragment(
-            'DELETE FROM %i WHERE `extension_id` = %s'
-                . ' AND `migration_name` = %s AND `target_kind` = %s'
-                . ' AND `target_id` = %d',
-            [$this->name(), ...self::key($id)],
-        )));
-    }
-
-    #[Override]
     public function removeMigration(
         MigrationId $migrationId,
         array $scopes,
-    ): void {
+    ): int {
         if (! $this->schema->bringUpForReading()) {
-            return;
+            return 0;
         }
 
-        $this->connection->write(
+        return $this->connection->write(
             $this->connection->prepare(Fragment::joined(
                 ' ',
                 new Fragment(
@@ -639,22 +808,25 @@ final readonly class WpdbEntries implements Entries
      */
     private static function readEntry(Row $row): Entry
     {
-        $runId = $row->nullableInteger('run_id');
-
         return new Entry(
-            new EntryId(
-                self::readMigrationId($row),
-                self::readTarget($row),
-            ),
+            EntryColumns::entryId($row),
             State::from($row->text('state')),
             self::checksum($row),
-            null === $runId ? null : new RunId($runId),
+            self::runIdIn($row, 'run_id'),
+            self::runIdIn($row, 'applying_run_id'),
             $row->nullableMoment('start_time'),
             $row->nullableMoment('finish_time'),
             $row->integer('duration_milliseconds'),
             $row->nullableReason('error'),
             self::progress($row),
         );
+    }
+
+    private static function runIdIn(Row $row, string $column): ?RunId
+    {
+        $runId = $row->nullableInteger($column);
+
+        return null === $runId ? null : new RunId($runId);
     }
 
     /**
@@ -686,15 +858,7 @@ final readonly class WpdbEntries implements Entries
     {
         return Row::read(
             self::NAME,
-            static fn(): MigrationId => self::readMigrationId($row),
-        );
-    }
-
-    private static function readMigrationId(Row $row): MigrationId
-    {
-        return new MigrationId(
-            new ExtensionId($row->text('extension_id')),
-            new MigrationName($row->text('migration_name')),
+            static fn(): MigrationId => EntryColumns::migrationId($row),
         );
     }
 
@@ -717,15 +881,7 @@ final readonly class WpdbEntries implements Entries
     {
         return Row::read(
             self::NAME,
-            static fn(): Target => self::readTarget($row),
-        );
-    }
-
-    private static function readTarget(Row $row): Target
-    {
-        return Target::of(
-            TargetKind::from($row->text('target_kind')),
-            $row->integer('target_id'),
+            static fn(): Target => TargetColumns::target($row),
         );
     }
 
@@ -752,18 +908,25 @@ final readonly class WpdbEntries implements Entries
     }
 
     /**
-     * the values of the key of a row, in the order `extension_id`,
-     * `migration_name`, `target_kind`, `target_id`
+     * what the columns of a row hold between its key and its cursor,
+     * in the order of `COLUMNS`
      *
-     * @return array{string, string, string, int}
+     * @return list<int|string|DateTimeImmutable|null>
      */
-    private static function key(EntryId $id): array
+    private static function fields(Entry $entry): array
     {
         return [
-            $id->migrationId->extensionId->value,
-            $id->migrationId->migrationName->value,
-            $id->target->kind()->value,
-            $id->target->id(),
+            $entry->state->value,
+            $entry->checksum?->value,
+            $entry->runId?->value,
+            $entry->applyingRunId?->value,
+            $entry->startTime,
+            $entry->finishTime,
+            $entry->durationMilliseconds,
+            JsonColumn::encodedReason(
+                $entry->error,
+                Column::TEXT_CAPACITY_BYTES,
+            ),
         ];
     }
 
@@ -789,5 +952,35 @@ final readonly class WpdbEntries implements Entries
             static fn(State $state): string => $state->value,
             State::freezing(),
         );
+    }
+
+    /**
+     * the first of the rows of the migration that meet the condition
+     *
+     * @param literal-string $order
+     *
+     * @throws DatabaseException
+     */
+    private function relying(
+        MigrationId $migrationId,
+        Fragment $condition,
+        string $order,
+    ): ?Entry {
+        $entries = $this->entries(Fragment::joined(
+            ' ',
+            new Fragment(
+                'SELECT * FROM %i WHERE `extension_id` = %s'
+                    . ' AND `migration_name` = %s AND',
+                [
+                    $this->name(),
+                    $migrationId->extensionId->value,
+                    $migrationId->migrationName->value,
+                ],
+            ),
+            $condition,
+            $order,
+        ));
+
+        return $entries[0] ?? null;
     }
 }

@@ -24,11 +24,15 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Events;
 
 use Override;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Outcome;
+use Polunich\Mihratsiia\Core\Migration\Domain\Direction;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\Event;
 
 /**
- * a `Batched` migration the time limit stopped between its steps,
- * its row recorded paused at its cursor; the next migrate run resumes it
+ * a migration the time limit stopped between two of its steps,
+ * its cursor kept in its row: a `Batched` one that was applied, recorded paused
+ * until the next migrate run resumes it, or a `BatchedReversible` one
+ * that was undone, left rolling back until the migrate run that applied it
+ * is rolled back again
  *
  * @api
  */
@@ -36,6 +40,7 @@ final readonly class MigrationPaused implements Event
 {
     public function __construct(
         public Outcome $outcome,
+        public Direction $direction,
     ) {}
 
     #[Override]

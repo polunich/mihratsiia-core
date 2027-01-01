@@ -34,15 +34,13 @@ interface Sites
     /**
      * the site this process serves, wherever code switched it to
      */
-    public function ownId(): SiteId;
+    public function servedId(): SiteId;
 
     /**
      * the other site code switched this process to,
      * null while the process is at its own
      */
     public function switchedId(): ?SiteId;
-
-    public function exists(SiteId $siteId): bool;
 
     /**
      * runs the work at the site, then returns to the one the process was at,

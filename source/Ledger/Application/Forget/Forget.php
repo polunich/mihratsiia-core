@@ -28,9 +28,9 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Scope;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Ownership;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\RunOutcome;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Run;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunKind;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Skips\Skips;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Owner;
@@ -48,7 +48,7 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Origin;
 /**
  * forgets what the ledger keeps of an extension id no code keeps:
  * the rows of each of its migrations on the network and on its sites,
- * each with its outcome in the history.
+ * each with its outcome in the history, and its skips.
  * its rows of the installation and its owner,
  * which the networks share, go with the rows of the last network that has any,
  * or where the plugin that keeps the id leaves the installation,
@@ -69,6 +69,7 @@ final readonly class Forget
         private InstallationLock $installationLock,
         private RunHistory $history,
         private Entries $entries,
+        private Skips $skips,
         private Ownership $ownership,
     ) {}
 
@@ -204,7 +205,8 @@ final readonly class Forget
 
     /**
      * the rows of each migration go with the outcome that tells of them,
-     * so a forget cut short leaves the history and the ledger agreeing
+     * so a forget cut short leaves the history and the ledger agreeing;
+     * the skips, of which the history of this run tells nothing, go before
      *
      * @param non-empty-list<Scope> $scopes
      *
@@ -217,13 +219,17 @@ final readonly class Forget
         ExtensionId $extensionId,
         array $scopes,
     ): array {
+        $this->skips->removeExtension($extensionId, $scopes);
+
         $forgotten = $this->entries->migrationIdsOf($extensionId, $scopes);
 
         foreach ($forgotten as $migrationId) {
-            $this->history->keep(
+            $this->history->keepOverTargets(
                 $run->id,
-                new RunOutcome($run->id, $migrationId, null, Result::Forgotten),
-                fn() => $this->entries->removeMigration($migrationId, $scopes),
+                $migrationId,
+                Result::Forgotten,
+                fn(): int
+                    => $this->entries->removeMigration($migrationId, $scopes),
             );
         }
 

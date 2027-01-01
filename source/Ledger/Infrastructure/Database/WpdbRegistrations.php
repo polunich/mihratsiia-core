@@ -295,6 +295,60 @@ final readonly class WpdbRegistrations implements Registrations
     }
 
     /**
+     * the key `variant` holds the rows of a variant together,
+     * and those of one variant hold one registration,
+     * so the row of the lowest site of each is read alone.
+     * the fingerprint tells no other registration apart: grouped by it too,
+     * the lowest site follows the group in the key, and the server reads
+     * the first row of each group in place of every one
+     */
+    #[Override]
+    public function automaticAmong(array $extensionIds): array
+    {
+        if (
+            [] === $extensionIds
+            || ! $this->schema->bringUpForReading()
+        ) {
+            return [];
+        }
+
+        $ids = array_map(
+            static fn(ExtensionId $extensionId): string => $extensionId->value,
+            $extensionIds,
+        );
+        $automatic = [];
+
+        foreach (
+            $this->connection->rows($this->connection->prepare(new Fragment(
+                'SELECT `kept`.* FROM ('
+                    . 'SELECT `extension_id`, MIN(`site_id`) AS `site_id`'
+                    . ' FROM %i WHERE `extension_id` IN ('
+                    . Connection::placeholders($ids)
+                    . ') GROUP BY `extension_id`, `registration_digest`,'
+                    . ' `fingerprint`'
+                . ') AS `lowest` INNER JOIN %i AS `kept`'
+                    . ' ON `kept`.`site_id` = `lowest`.`site_id`'
+                    . ' AND `kept`.`extension_id` = `lowest`.`extension_id`'
+                . ' ORDER BY `kept`.`extension_id`',
+                [$this->name(), ...$ids, $this->name()],
+            ))) as $row
+        ) {
+            $registration = Row::read(
+                self::NAME,
+                static fn(): Registration => self::recorded($row)->registration,
+            );
+
+            if ($registration->declarations->isAutomatic) {
+                $extensionId = $registration->extensionId;
+
+                $automatic[$extensionId->value] = $extensionId;
+            }
+        }
+
+        return array_values($automatic);
+    }
+
+    /**
      * @return array<array-key, array{string, string}> by extension id, the JSON
      *                                                 and the fingerprint
      *                                                 the site keeps

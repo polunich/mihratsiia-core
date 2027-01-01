@@ -26,7 +26,7 @@ use Error;
 use Throwable;
 
 /**
- * the files the migrations of the extensions are kept in
+ * the files the extensions ship
  */
 interface Files
 {
@@ -40,10 +40,46 @@ interface Files
     public function inDirectory(string $directory): ?array;
 
     /**
+     * the same of a directory that may be still to be made,
+     * which holds no file
+     *
+     * @return list<string>|null none where no directory is known to be
+     *                           at the path; null where one is there
+     *                           and cannot be read
+     */
+    public function inDirectoryIfThere(string $directory): ?array;
+
+    /**
      * the bytes of the file as they are, null where no file can be read
      * at the path
      */
     public function contents(string $path): ?string;
+
+    /**
+     * makes the directory, and those above it that are missing
+     *
+     * @return bool whether it made one, false where one is there already
+     *
+     * @throws FileNotCreatedException when it cannot be made
+     */
+    public function createDirectory(string $directory): bool;
+
+    /**
+     * makes a file of these bytes in a directory that is there.
+     * whatever is at its path stays as it is, and a file that cannot be
+     * written whole is not left behind
+     *
+     * @return string the path of the file, joined to the directory
+     *                as `inDirectory()` joins it
+     *
+     * @throws FileNotCreatedException when something is at the path,
+     *                                 or the file cannot be written
+     */
+    public function create(
+        string $directory,
+        string $fileName,
+        string $contents,
+    ): string;
 
     /**
      * what the file returns when PHP requires it. a file that declared

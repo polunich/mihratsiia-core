@@ -26,53 +26,31 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Migrate;
 
 use Closure;
-use Generator;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\RunWalk;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Application\Refusals\HeldBackKinds;
-use Polunich\Mihratsiia\Core\Ledger\Application\Runs\CallMigration;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunHistory;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Attempt;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\CursorTooLongException;
+use Polunich\Mihratsiia\Core\Ledger\Application\Skips\IsApplicable;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entry;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Events\MigrationApplied;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Events\MigrationFailed;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Events\MigrationPaused;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Events\MigrationSkipped;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Events\MigrationStarted;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\RecordedRows;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\ErrorDescription;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Outcome;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Removals\RemovalsOnTarget;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Run;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunKind;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\Selection;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\ServedSites;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;
-use Polunich\Mihratsiia\Core\Migration\Domain\Batched;
-use Polunich\Mihratsiia\Core\Migration\Domain\Conditional;
-use Polunich\Mihratsiia\Core\Migration\Domain\Context;
-use Polunich\Mihratsiia\Core\Migration\Domain\Direction;
-use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Skips\Skips;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Presences;
-use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableMigrations;
-use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\Resolver;
-use Polunich\Mihratsiia\Core\Migration\Domain\Files\Checksum;
-use Polunich\Mihratsiia\Core\Migration\Domain\Files\InvalidMigrationFileException;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
-use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
-use Polunich\Mihratsiia\Core\Migration\Domain\Queries\QueryFailedException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
-use Polunich\Mihratsiia\Core\Shared\Domain\Events\Event;
-use Polunich\Mihratsiia\Core\Shared\Domain\Events\EventBus;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
-use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 use Polunich\Mihratsiia\Core\Shared\Domain\JobId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\InstallationLock;
@@ -86,34 +64,41 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 use Polunich\Mihratsiia\Core\Shared\Domain\Time\Deadline;
 use Polunich\Mihratsiia\Core\Shared\Domain\Time\MonotonicClock;
-use Polunich\Mihratsiia\Core\Shared\Domain\Time\Stopwatch;
 use Polunich\Mihratsiia\Core\Site\Application\NewSites;
-use Polunich\Mihratsiia\Core\Vendor\Psr\Clock\ClockInterface;
-use Throwable;
 
 /**
  * a migrate run of the selection: applies every outstanding migration of it
  * under the lock of the network, a versioned one once,
  * a repeatable one again whenever its file changed since it was applied
  * on the target, after the versioned ones of its extension there.
+ * one whose condition does not hold on the target is skipped (`Skips`),
+ * and each run asks it again.
  *
  * before anything runs, the one rule of refusal sorts the extensions
  * (`RefusedExtensions`): the first run of an id records its owner,
  * an extension with a baseline and no ledger row of the network gets
  * its baseline recorded, so the rule covers what its former runner applied,
  * and an extension the rule refuses is not run; the others run.
+ * an extension refused on a site alone is not run on that site.
+ *
+ * what became of the migrations an extension declares removed
+ * is recorded on each target before anything of the extension runs there
+ * (`RecordRemovals`).
  *
  * the installation comes first and the network after it, since a migration
  * may build on schema shared more widely; then each site this process serves
  * (`ServedSites`) in id order, switched to, with the extensions active there.
  * what one network applied to the installation is applied for the others,
- * so a run that finds something outstanding there also takes the lock
+ * so a run that has a migration to consider there also takes the lock
  * of the installation (`InstallationLock`), until it went through it.
  * a failure stops its extension on that target and the extensions that declare
  * it in `after` there; a failure on the installation or on the network stops
  * them on every target after it, a failure on a site on that site alone.
  * other extensions and other sites go on, since a broken site must not hold
  * back the rest of a network.
+ * a migration that waits for one of another extension holds back
+ * those after it, and is refused where that one was not applied (`RunWalk`).
+ * a run nobody asked for leaves some of them to an operator (`LeftToOperator`).
  * past the time limit no migration starts: each extension stops at its next
  * outstanding one, on every target, and the migrate run is not complete.
  *
@@ -137,12 +122,13 @@ final readonly class Migrate
         private Sites $sites,
         private Networks $networks,
         private NewSites $newSites,
-        private Resolver $resolver,
-        private CallMigration $callMigration,
+        private StartRunWalk $startRunWalk,
+        private ApplyMigration $applyMigration,
+        private RecordRemovals $recordRemovals,
+        private RecordDependencies $recordDependencies,
+        private IsApplicable $isApplicable,
         private RunHistory $history,
-        private ClockInterface $clock,
         private MonotonicClock $monotonicClock,
-        private EventBus $eventBus,
     ) {}
 
     /**
@@ -209,10 +195,11 @@ final readonly class Migrate
             $this->networks,
             $this->newSites->siteId(),
         );
+        $leftToOperator = LeftToOperator::byRunOf($origin->trigger);
 
         if (
             ! $selection->includesNetwork
-            || ! $this->isInstallationOutstanding($extensions->runnable())
+            || ! $this->considersInstallation($extensions, $leftToOperator)
         ) {
             return $this->execute(
                 $selection,
@@ -242,6 +229,8 @@ final readonly class Migrate
     /**
      * @param Closure(): void|null $releaseInstallation as `migrate()` takes it
      *
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
      * @throws ListenerFailedException when a listener of the migrate
      *                                 run's events throws
      * @throws DatabaseException
@@ -275,47 +264,58 @@ final readonly class Migrate
     }
 
     /**
-     * whether a migration of the extensions is outstanding
-     * on the installation; no row is read where none of them has one
-     *
-     * @param array<string, AvailableMigrations> $availableMigrations
+     * whether the run considers a migration of the extensions
+     * on the installation (`StatusEntry::isConsidered()`),
+     * and does not pass over it, or records there a removed one
+     * or what one needs;
+     * no row is read where none of them has a migration there
      *
      * @throws DatabaseException
      */
-    private function isInstallationOutstanding(
-        array $availableMigrations,
+    private function considersInstallation(
+        SelectedExtensions $extensions,
+        LeftToOperator $leftToOperator,
     ): bool {
         $target    = Target::installation();
-        $kind      = $target->kind();
-        $declaring = array_filter(
-            $availableMigrations,
-            static fn(AvailableMigrations $migrations): bool
-                => [] !== $migrations->files($kind),
-        );
+        $declaring = $extensions->runnable()->declaring($target->kind());
 
-        if ([] === $declaring) {
+        if ($declaring->isEmpty()) {
             return false;
         }
 
-        $entries = $this->entries->at($target, self::extensionIds($declaring));
+        $extensionIds = $declaring->ids();
+        $rows         = new KnownRows(new RecordedRows($this->entries));
+        $entries      = $rows->at($target, $extensionIds);
 
         foreach ($declaring as $id => $migrations) {
-            foreach ($migrations->files($kind) as $file) {
-                $entry = $entries[$id][$file->name->value] ?? null;
+            $extension = $migrations->extension;
+            $removals  = RemovalsOnTarget::of(
+                $extension,
+                $target,
+                $entries[$id],
+            );
+            $isTaken = array_any(
+                $rows->considered($migrations, $target),
+                static fn(MigrationFile $file): bool
+                    => ! $leftToOperator->passesOver($extension, $file),
+            );
 
-                if (self::status($file, $target, $entry)->isOutstanding()) {
-                    return true;
-                }
+            if ($isTaken || $removals->isUnrecorded()) {
+                return true;
             }
         }
 
-        return false;
+        return $this->recordDependencies->isOutstanding(
+            $target,
+            $extensionIds,
+            $extensions->dependencies,
+            $rows,
+        );
     }
 
     /**
      * the migrate run as a run of the history: the installation,
-     * the network, then each site served, the extensions stopped
-     * on one of the first two stopped on every target after it.
+     * the network, then each site served (`RunWalk`).
      * it gathers what each refused extension holds back (`HeldBackKinds`)
      *
      * @param Closure(): void|null $releaseInstallation lets go of the lock
@@ -324,6 +324,8 @@ final readonly class Migrate
      *                                                  where the run holds none
      *
      * @throws DatabaseException
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
      * @throws ListenerFailedException when a listener of the migrate
      *                                 run's events throws
      */
@@ -335,123 +337,156 @@ final readonly class Migrate
         ServedSites $served,
         ?Closure $releaseInstallation,
     ): MigrateReport {
-        $builder  = new MigrateReportBuilder($run->id);
-        $heldBack = new HeldBackKinds($extensions, $this->presences);
-        $runnable = $extensions->runnable();
-        $stopped  = [];
-
-        if ($selection->includesNetwork) {
-            $stopped = $this->applyAboveSites(
-                $runnable,
+        $builder      = new MigrateReportBuilder($run->id);
+        $heldBack     = new HeldBackKinds($extensions, $this->presences);
+        $rows         = new KnownRows(new RecordedRows($this->entries));
+        $rowsAfterRun = new KnownRows(new RecordedRows($this->entries));
+        $walk         = ($this->startRunWalk)(
+            new AppliedRun(
+                $this->applyMigration,
+                $this->recordRemovals,
+                $this->isApplicable,
+                $rows,
                 $builder,
                 $deadline,
-                $heldBack,
-                $releaseInstallation,
-            );
+                $extensions->registered,
+            ),
+            $extensions,
+            $rows,
+            $selection->targets($this->networks->servedId(), $served),
+            LeftToOperator::byRunOf($run->origin->trigger),
+        );
+
+        if ($selection->includesNetwork) {
+            $this->applyAboveSites($walk, $heldBack, $rowsAfterRun, $releaseInstallation);
         }
 
-        // a site starts from the extensions stopped above it;
-        // what stops on it stays there
         foreach ($served->siteIds as $siteId) {
             $this->sites->switchTo(
                 $siteId,
-                fn() => $this->applySite(
-                    $siteId,
-                    $runnable,
-                    $stopped,
-                    $builder,
-                    $deadline,
-                    $heldBack,
-                ),
+                fn() => $this->applySite($siteId, $walk, $heldBack, $rowsAfterRun),
             );
         }
 
-        return $builder->report(
-            [...$heldBack->refusals(), ...$served->refusals],
-        );
+        return $builder->report([
+            ...$heldBack->refusals($walk->waitedFor()),
+            ...$walk->refusals(),
+            ...$served->refusals,
+        ]);
     }
 
     /**
      * applies what is outstanding on the installation, then on the network.
      * without the lock of the installation the first is left as it is:
-     * nothing was outstanding there as the run began,
+     * the run had nothing to consider there as it began,
      * and what another network changed since is of a later run
      *
-     * @param array<string, AvailableMigrations> $availableMigrations
+     * @param KnownRows $rowsAfterRun the rows as the run leaves them,
+     *                                those of each target read
+     *                                once the run went over it
      * @param Closure(): void|null $releaseInstallation as `migrate()` takes it
      *
-     * @return array<string, true> the extensions stopped on either target
-     *
      * @throws DatabaseException
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
      * @throws ListenerFailedException when a listener of the migrate
      *                                 run's events throws
      */
     private function applyAboveSites(
-        array $availableMigrations,
-        MigrateReportBuilder $builder,
-        Deadline $deadline,
+        RunWalk $walk,
         HeldBackKinds $heldBack,
+        KnownRows $rowsAfterRun,
         ?Closure $releaseInstallation,
-    ): array {
+    ): void {
         $installation = Target::installation();
-        $network      = Target::network($this->networks->ownId());
-        $stopped      = [];
+        $network      = Target::network($this->networks->servedId());
+        $runnable     = $walk->extensions->runnable();
+        $extensionIds = $runnable->ids();
 
         $this->visit($heldBack, $installation);
 
+        // the rows of a target are read ahead,
+        // for all the extensions by one query
         if (null !== $releaseInstallation) {
-            $stopped = $this->applyTarget(
-                $installation,
-                $availableMigrations,
-                $stopped,
-                $builder,
-                $deadline,
-            );
+            $walk->rows->at($installation, $extensionIds);
+            $this->goOver($installation, $runnable, $walk, $rowsAfterRun);
 
             $releaseInstallation();
         }
 
         $this->visit($heldBack, $network);
-
-        return $this->applyTarget(
-            $network,
-            $availableMigrations,
-            $stopped,
-            $builder,
-            $deadline,
-        );
+        $walk->rows->at($network, $extensionIds);
+        $this->goOver($network, $runnable, $walk, $rowsAfterRun);
     }
 
     /**
-     * applies what is outstanding on the site of the extensions active there
+     * applies what is outstanding on the site of the extensions active there,
+     * those refused on the site alone left out
      *
-     * @param array<string, AvailableMigrations> $availableMigrations
-     * @param array<string, true> $stopped extensions stopped
-     *                                     on the installation
-     *                                     or on the network
+     * @param KnownRows $rowsAfterRun as `applyAboveSites()` takes it
      *
      * @throws DatabaseException
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
      * @throws ListenerFailedException when a listener of the migrate
      *                                 run's events throws
      */
     private function applySite(
         SiteId $siteId,
-        array $availableMigrations,
-        array $stopped,
-        MigrateReportBuilder $builder,
-        Deadline $deadline,
+        RunWalk $walk,
         HeldBackKinds $heldBack,
+        KnownRows $rowsAfterRun,
     ): void {
-        $target    = Target::site($siteId);
-        $presences = $this->presences;
-        $active    = array_filter(
-            $availableMigrations,
-            static fn(AvailableMigrations $migrations): bool
-                => $migrations->extension->isActiveOn($target, $presences),
+        $target = Target::site($siteId);
+        $active = $walk->extensions->runnable()->activeOn(
+            $target,
+            $this->presences,
+        );
+
+        $recorded = $walk->rows->at($target, $active->ids());
+        $refused  = $this->refusedExtensions->ofSite(
+            $siteId,
+            $active,
+            $recorded,
         );
 
         $this->visit($heldBack, $target);
-        $this->applyTarget($target, $active, $stopped, $builder, $deadline);
+        $heldBack->refuseOn($target, $refused, $recorded);
+        $this->goOver(
+            $target,
+            $active->without($refused),
+            $walk,
+            $rowsAfterRun,
+        );
+    }
+
+    /**
+     * applies what is outstanding on the target, then records what each
+     * migration applied there needs
+     *
+     * @param AvailableExtensions $extensions those to go over
+     * @param KnownRows $rowsAfterRun as `applyAboveSites()` takes it
+     *
+     * @throws DatabaseException
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
+     * @throws ListenerFailedException when a listener of the migrate
+     *                                 run's events throws
+     */
+    private function goOver(
+        Target $target,
+        AvailableExtensions $extensions,
+        RunWalk $walk,
+        KnownRows $rowsAfterRun,
+    ): void {
+        $walk->over($target, $extensions);
+
+        ($this->recordDependencies)(
+            $target,
+            $extensions->ids(),
+            $walk->extensions->dependencies,
+            $rowsAfterRun,
+        );
     }
 
     /**
@@ -469,462 +504,5 @@ final readonly class Migrate
             $target,
             [] === $unsettled ? [] : $this->entries->at($target, $unsettled),
         );
-    }
-
-    /**
-     * @param array<string, AvailableMigrations> $availableMigrations
-     *
-     * @return list<ExtensionId>
-     */
-    private static function extensionIds(array $availableMigrations): array
-    {
-        return array_map(
-            static fn(AvailableMigrations $migrations): ExtensionId
-                => $migrations->extension->id,
-            array_values($availableMigrations),
-        );
-    }
-
-    /**
-     * applies what is outstanding of each extension on the target, in run order
-     *
-     * @param array<string, AvailableMigrations> $availableMigrations
-     * @param array<string, true> $stopped extensions stopped before the target:
-     *                                     those that failed on the network
-     *
-     * @return array<string, true> the extensions stopped on the target,
-     *                             those given among them: each that failed
-     *                             there or declares a stopped one in `after`
-     *
-     * @throws DatabaseException
-     * @throws ListenerFailedException when a listener of the migrate
-     *                                 run's events throws
-     */
-    private function applyTarget(
-        Target $target,
-        array $availableMigrations,
-        array $stopped,
-        MigrateReportBuilder $builder,
-        Deadline $deadline,
-    ): array {
-        $entries = $this->entries->at(
-            $target,
-            self::extensionIds($availableMigrations),
-        );
-
-        foreach ($availableMigrations as $id => $migrations) {
-            if (self::isStopped($migrations->extension, $stopped)) {
-                $stopped[$id] = true;
-
-                continue;
-            }
-
-            $hasFailed = $this->applyExtension(
-                $migrations,
-                $target,
-                $entries[$id] ?? [],
-                $builder,
-                $deadline,
-            );
-
-            if ($hasFailed) {
-                $stopped[$id] = true;
-            }
-        }
-
-        return $stopped;
-    }
-
-    /**
-     * whether the extension is stopped on a target before it starts there:
-     * it is stopped itself, or it runs after an extension that is
-     *
-     * @param array<string, true> $stopped
-     */
-    private static function isStopped(
-        Extension $extension,
-        array $stopped,
-    ): bool {
-        if (isset($stopped[$extension->id->value])) {
-            return true;
-        }
-
-        foreach ($extension->after as $other) {
-            if (isset($stopped[$other->value])) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * applies what is outstanding of one extension on the target,
-     * in name order, until a migration fails. past the time
-     * limit it starts none: the migrate run is not complete,
-     * and a batched migration the limit stopped between its steps is paused
-     *
-     * @param array<string, Entry> $entries the extension's rows
-     *                                      on the target, by migration
-     *
-     * @return bool whether a migration of it failed,
-     *              which stops the extension on the target
-     *
-     * @throws DatabaseException
-     * @throws ListenerFailedException when a listener of the migrate
-     *                                 run's events throws
-     */
-    private function applyExtension(
-        AvailableMigrations $migrations,
-        Target $target,
-        array $entries,
-        MigrateReportBuilder $builder,
-        Deadline $deadline,
-    ): bool {
-        foreach ($migrations->files($target->kind()) as $file) {
-            $entry = $entries[$file->name->value] ?? null;
-
-            if (! self::status($file, $target, $entry)->isOutstanding()) {
-                continue;
-            }
-
-            if ($deadline->hasPassed()) {
-                $builder->markIncomplete();
-
-                return false;
-            }
-
-            $outcome = $this->applyFile(
-                $file,
-                $target,
-                $entry,
-                $builder->runId,
-                $deadline,
-            );
-
-            $builder->add($outcome);
-
-            if (Result::Failed === $outcome->result) {
-                return true;
-            }
-
-            if (Result::Paused === $outcome->result) {
-                $builder->markIncomplete();
-
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param Entry|null $entry the migration's row on the target,
-     *                          null for none
-     */
-    private static function status(
-        MigrationFile $file,
-        Target $target,
-        ?Entry $entry,
-    ): StatusEntry {
-        return StatusEntry::of(
-            new EntryId($file->id(), $target),
-            $file,
-            $entry,
-        );
-    }
-
-    /**
-     * a failure of the tables ends the migrate run:
-     * nothing after it could be recorded truthfully. a listener that throws,
-     * one of a logged line included, ends it too, after what its event
-     * announced was written; it is never recorded as the migration's failure
-     *
-     * @param Entry|null $row the migration's row on the target
-     *                        before this attempt, null for none
-     *
-     * @throws DatabaseException
-     * @throws ListenerFailedException when a listener of the migrate
-     *                                 run's events throws
-     */
-    private function applyFile(
-        MigrationFile $file,
-        Target $target,
-        ?Entry $row,
-        RunId $runId,
-        Deadline $deadline,
-    ): Outcome {
-        $context = new Context(
-            $file->id(),
-            $target,
-            Direction::Up,
-            $this->eventBus,
-        );
-        $attempt   = new Attempt($runId, $this->clock->now());
-        $stopwatch = Stopwatch::start($this->monotonicClock);
-
-        try {
-            $migration = $this->resolver->resolve($file);
-
-            if (! $this->isApplicable($migration, $context)) {
-                $outcome = Outcome::fromContext(
-                    $context,
-                    Result::Skipped,
-                    $stopwatch->elapsedMilliseconds(),
-                );
-
-                return $this->end(
-                    $runId,
-                    $outcome,
-                    null,
-                    new MigrationSkipped($outcome),
-                );
-            }
-
-            $row = self::begun($file, $target, $row, $attempt);
-
-            $this->entries->save($row);
-
-            $this->eventBus->publish(
-                new MigrationStarted($file->id(), $target, Direction::Up),
-            );
-
-            $isDone = true;
-
-            // each step's cursor is kept as the step ends,
-            // so a failure after it keeps what the steps did
-            if ($migration instanceof Batched) {
-                $steps = $this->steps(
-                    $migration,
-                    $context,
-                    $row->progress,
-                    $deadline,
-                );
-
-                foreach ($steps as $cursor) {
-                    $row = $row->progressed($cursor);
-
-                    $this->entries->save($row);
-                }
-
-                $isDone = $steps->getReturn();
-            } else {
-                ($this->callMigration)(
-                    $target,
-                    static fn() => $migration->up($context),
-                );
-            }
-
-            if (! $isDone) {
-                $outcome = Outcome::fromContext(
-                    $context,
-                    Result::Paused,
-                    $stopwatch->elapsedMilliseconds(),
-                );
-
-                return $this->end(
-                    $runId,
-                    $outcome,
-                    $row->paused(
-                        $this->clock->now(),
-                        $outcome->durationMilliseconds,
-                    ),
-                    new MigrationPaused($outcome),
-                );
-            }
-
-            $outcome = Outcome::fromContext(
-                $context,
-                Result::Applied,
-                $stopwatch->elapsedMilliseconds(),
-            );
-
-            return $this->end(
-                $runId,
-                $outcome,
-                $row->applied(
-                    $this->clock->now(),
-                    $outcome->durationMilliseconds,
-                ),
-                new MigrationApplied($outcome),
-            );
-        } catch (DatabaseException|ListenerFailedException $exception) {
-            throw $exception;
-        } catch (Throwable $exception) {
-            $error   = ErrorDescription::reason($exception);
-            $outcome = Outcome::failed(
-                $context,
-                $stopwatch->elapsedMilliseconds(),
-                $error,
-            );
-
-            return $this->end(
-                $runId,
-                $outcome,
-                $this->failed($file, $target, $row, $attempt, $outcome, $error),
-                new MigrationFailed($outcome, Direction::Up, $exception),
-            );
-        }
-    }
-
-    /**
-     * whether the migration applies on the target: a migration
-     * that is not `Conditional` always does
-     *
-     * @throws QueryFailedException where a query of `isApplicable()` failed
-     */
-    private function isApplicable(
-        Migration|Batched $migration,
-        Context $context,
-    ): bool {
-        if (! $migration instanceof Conditional) {
-            return true;
-        }
-
-        return ($this->callMigration)(
-            $context->target,
-            static fn(): bool => $migration->isApplicable($context),
-        );
-    }
-
-    /**
-     * the row of the migration as this attempt begins it
-     *
-     * @param Entry|null $row the row before this attempt, null for none
-     *
-     * @throws InvalidMigrationFileException where the file cannot be read
-     */
-    private static function begun(
-        MigrationFile $file,
-        Target $target,
-        ?Entry $row,
-        Attempt $attempt,
-    ): Entry {
-        if (null === $row) {
-            return Entry::begun(
-                new EntryId($file->id(), $target),
-                $attempt,
-                $file->checksum(),
-            );
-        }
-
-        return $row->begunAgain($attempt, $file->checksum());
-    }
-
-    /**
-     * the row of a migration that failed, from the row it reached,
-     * or a row of its own where it failed before it began one
-     *
-     * @param Entry|null $row the row the attempt reached, null for none
-     */
-    private function failed(
-        MigrationFile $file,
-        Target $target,
-        ?Entry $row,
-        Attempt $attempt,
-        Outcome $outcome,
-        Reason $error,
-    ): Entry {
-        if (null === $row) {
-            return Entry::failedBeforeBegun(
-                new EntryId($file->id(), $target),
-                $attempt,
-                self::checksumOrNull($file),
-                $this->clock->now(),
-                $outcome->durationMilliseconds,
-                $error,
-            );
-        }
-
-        return $row->failed(
-            $attempt,
-            $this->clock->now(),
-            $outcome->durationMilliseconds,
-            $error,
-        );
-    }
-
-    /**
-     * what the migration came to: its outcome recorded in the history,
-     * with its row where it has one, kept both or neither (`RunHistory`),
-     * then its event published
-     *
-     * @param Entry|null $row the row the migration ends with,
-     *                        null where it leaves its row as it was
-     *
-     * @throws DatabaseException
-     * @throws ListenerFailedException when a listener of the event throws
-     */
-    private function end(
-        RunId $runId,
-        Outcome $outcome,
-        ?Entry $row,
-        Event $event,
-    ): Outcome {
-        if (null === $row) {
-            $this->history->record($runId, $outcome);
-        } else {
-            $this->history->keep(
-                $runId,
-                $outcome,
-                fn() => $this->entries->save($row),
-            );
-        }
-
-        $this->eventBus->publish($event);
-
-        return $outcome;
-    }
-
-    /**
-     * the steps of a batched migration from the cursor, each cursor a step
-     * leaves given out for the row to keep before the next step
-     *
-     * @return Generator<int, string, mixed, bool> true once the migration
-     *                                             is done, false
-     *                                             where the deadline passed
-     *                                             after a step
-     *
-     * @throws CursorTooLongException where a step leaves a cursor longer
-     *                                than `Batched::MAXIMUM_CURSOR_BYTES`
-     * @throws DatabaseException
-     * @throws QueryFailedException where a query of a step failed
-     */
-    private function steps(
-        Batched $migration,
-        Context $context,
-        ?string $cursor,
-        Deadline $deadline,
-    ): Generator {
-        do {
-            $cursor = ($this->callMigration)(
-                $context->target,
-                static fn(): ?string => $migration->step($context, $cursor),
-            );
-
-            if (null === $cursor) {
-                return true;
-            }
-
-            if (strlen($cursor) > Batched::MAXIMUM_CURSOR_BYTES) {
-                throw CursorTooLongException::ofLength(
-                    strlen($cursor),
-                    Batched::MAXIMUM_CURSOR_BYTES,
-                );
-            }
-
-            yield $cursor;
-        } while (! $deadline->hasPassed());
-
-        return false;
-    }
-
-    private static function checksumOrNull(MigrationFile $file): ?Checksum
-    {
-        try {
-            return $file->checksum();
-        } catch (InvalidMigrationFileException) {
-            return null;
-        }
     }
 }

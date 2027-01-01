@@ -74,14 +74,14 @@ final readonly class ServeSentCall
      */
     public function __invoke(SentCall $sent): object
     {
-        $ownId = $this->sites->ownId();
+        $servedId = $this->sites->servedId();
 
-        if (! $this->networks->ownId()->equals($sent->networkId)) {
-            throw UnreachedException::otherNetwork($ownId);
+        if (! $this->networks->servedId()->equals($sent->networkId)) {
+            throw UnreachedException::otherNetwork($servedId);
         }
 
-        if (! $ownId->equals($sent->siteId)) {
-            throw UnreachedException::otherSite($sent->siteId, $ownId);
+        if (! $servedId->equals($sent->siteId)) {
+            throw UnreachedException::otherSite($sent->siteId, $servedId);
         }
 
         return ($this->serveHere)($sent->call);

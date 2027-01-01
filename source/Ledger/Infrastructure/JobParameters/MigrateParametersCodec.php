@@ -25,7 +25,9 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\ParametersCodec;
+use Polunich\Mihratsiia\Core\Job\Infrastructure\StoredMembers;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateParameters;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\StoredExtensionIds;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Filter;
 
 /**
@@ -52,10 +54,10 @@ final readonly class MigrateParametersCodec implements ParametersCodec
     public function encode(Parameters $parameters): array
     {
         return [
-            'extensionIds' => JobParameterMembers::extensionIds(
+            'extensionIds' => StoredExtensionIds::encode(
                 $parameters->extensions,
             ),
-            'limits' => JobParameterMembers::limits(
+            'limits' => StoredMembers::limits(
                 $parameters->limits,
             ),
             'callsSitesAgain' => $parameters->callsSitesAgain,
@@ -69,11 +71,11 @@ final readonly class MigrateParametersCodec implements ParametersCodec
     ): MigrateParameters {
         return new MigrateParameters(
             $siteFilter,
-            JobParameterMembers::extensionIdsOf(
+            StoredExtensionIds::decode(
                 $stored['extensionIds'] ?? null,
             ),
-            JobParameterMembers::limitsOf($stored['limits'] ?? null),
-            callsSitesAgain: JobParameterMembers::boolean(
+            StoredMembers::limitsOf($stored['limits'] ?? null),
+            callsSitesAgain: StoredMembers::boolean(
                 $stored['callsSitesAgain'] ?? null,
             ),
         );

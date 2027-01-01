@@ -70,6 +70,8 @@ add_action('mihratsiia_migration_register', 'gallery_register_migrations');
 
 a migration is a PHP file that returns an object with the method `up()`. the file is named by a date, a number and a few words, `<yyyy>_<mm>_<dd>_<name>`, and the migrations of an extension apply in the order of their names, each once on a site.
 
+`create` writes such a file with an empty `up()`, in the directory the plugin registered and under a name that comes after every migration it has. it takes the words of the name, and `--target-kind` where the plugin registered several directories.
+
 a migration fails by throwing, or by a query of `$wpdb` that fails: from that query on, no query of the migration that may change data runs, and the migration fails. a query that may fail runs under `$wpdb->suppress_errors()`, as `dbDelta()` runs those it expects to fail.
 
 `up()` must be safe to run again: MySQL commits each change of a table's structure, as `CREATE TABLE`, `ALTER TABLE` or `DROP TABLE`, on its own, outside any transaction, so a migrate run cut off midway leaves part of the change behind, and the next migrate run applies the migration again. this one creates the table only where it does not exist.
@@ -99,6 +101,10 @@ return new class implements Migration {
         );
     }
 };
+```
+
+```sh
+wp mihratsiia migration create gallery create_albums
 ```
 
 ## apply it
@@ -159,6 +165,7 @@ return new class implements Migration {
 ```
 
 ```sh
+wp mihratsiia migration create gallery add_album_covers
 wp mihratsiia migration migrate
 wp mihratsiia migration run list
 ```
@@ -169,6 +176,7 @@ the package holds its documentation in `documentation/`:
 
 - [quick-start.md](documentation/quick-start.md): the quick start above
 - [examples.md](documentation/examples.md): examples of what migrations do
+- [testing.md](documentation/testing.md): how the tests of a plugin or a theme cover its migrations
 - [public-api.md](documentation/public-api.md): the reference of the public API
 - [wp-cli.md](documentation/wp-cli.md): the reference of the commands of WP-CLI
 - [openapi.json](documentation/openapi.json): the reference of the REST API, in OpenAPI

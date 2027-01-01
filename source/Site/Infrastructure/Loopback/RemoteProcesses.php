@@ -183,7 +183,7 @@ final readonly class RemoteProcesses implements Processes
         if (
             is_string($user)
             && is_string($password)
-            && $this->isOwnOrigin($url)
+            && $this->isServedOrigin($url)
         ) {
             $headers['Authorization'] = 'Basic '
                 . base64_encode($user . ':' . $password);
@@ -196,13 +196,13 @@ final readonly class RemoteProcesses implements Processes
      * whether the address is of the origin of the route of the site
      * this process serves, the one the credentials of the request were given to
      */
-    private function isOwnOrigin(string $url): bool
+    private function isServedOrigin(string $url): bool
     {
         $origin = self::origin($url);
 
         return null !== $origin
             && $origin === self::origin(
-                Endpoint::url($this->sites->ownId(), $this->routeNamespace),
+                Endpoint::url($this->sites->servedId(), $this->routeNamespace),
             );
     }
 

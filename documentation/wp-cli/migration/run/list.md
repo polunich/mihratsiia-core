@@ -39,7 +39,7 @@ each row is one run, with these fields:
 - `entry_point`, `string`: where the work came in
   - values: `admin`, `application`, `cli`, `php`, `automatic`
 - `trigger`, `string|null`: what made the Mihratsiia core run on its own; empty where an operator or code asked
-  - values: `new site`
+  - values: `new site`, `check`
 - `user_id`, `int`: who asked, 0 for no one
 - `user_name`, `string|null`: the name WordPress shows for who asked; empty for no one and for a user deleted since
 - `state`, `string`: `running`, `finished`, or `abandoned` where the process that executed the run died, or a failure ended it, before it recorded its end
@@ -51,7 +51,7 @@ each row is one run, with these fields:
 - `changed_count`, `int|null`: what the run changed; empty for a run that did not finish, as the two counts below
 - `failed_count`, `int|null`: the migrations that failed, or whose undoing did
 - `refusal_count`, `int|null`: the extensions and migrations the run refused
-- `is_complete`, `string|null`: `no` where a time limit stopped a migrate run before everything it had to was done, `yes` where none did; empty for a run of every other kind and for one that did not finish
+- `is_complete`, `string|null`: `no` where a time limit stopped a migrate run or a rollback before its end, `yes` where none did; empty for a run of every other kind and for one that did not finish
   - values: `yes`, `no`
   - the values are exhaustive, as [compatibility](../../../compatibility.md) tells
 - `refusals`, `string`: the extensions and migrations the run refused, as JSON, each with its `subject`, its `reason` and its `targetKinds`: `installation`, `network` and `site` where the refusal held a migration of that kind back

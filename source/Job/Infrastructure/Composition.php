@@ -37,6 +37,7 @@ use Polunich\Mihratsiia\Core\Job\Application\Perform\Stop;
 use Polunich\Mihratsiia\Core\Job\Application\Read\Reader;
 use Polunich\Mihratsiia\Core\Job\Application\UserHistory\EraseUserHistory;
 use Polunich\Mihratsiia\Core\Job\Application\UserHistory\ReadUserHistory;
+use Polunich\Mihratsiia\Core\Job\Domain\Jobs;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\QualifiedName;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Composition as SharedComposition;
@@ -64,7 +65,7 @@ final readonly class Composition
     /**
      * the lowest version of the core that may use the tables at this version;
      * an upgrade that changes what older code reads or writes raises it
-     * to the release that brings the upgrade (`Schema`),
+     * to the major version that brings the upgrade (`Schema`),
      * the first pre-release of it where one came before
      */
     private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.1';
@@ -78,6 +79,8 @@ final readonly class Composition
     public KnownLockHolders $lockHolders;
 
     public KnownDeletionRefusals $deletionRefusals;
+
+    public Jobs $jobs;
 
     public Start $start;
 
@@ -129,8 +132,9 @@ final readonly class Composition
             $shared->networks,
             $shared->networkScope,
         );
-        $sites = new WpdbJobSites($connection, $this->schema);
-        $locks = new Locks($shared->networkLock);
+        $this->jobs = $jobs;
+        $sites      = new WpdbJobSites($connection, $this->schema);
+        $locks      = new Locks($shared->networkLock);
 
         $isBeingPerformed = new IsBeingPerformed($locks, $clock);
         $serveNextSite    = new ServeNextSite(

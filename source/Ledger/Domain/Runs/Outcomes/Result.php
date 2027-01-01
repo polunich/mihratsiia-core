@@ -43,9 +43,16 @@ enum Result: string
     case Realigned = 'realigned';
 
     /**
-     * a repair marked a migration whose file is gone as deleted
+     * a migration whose file is gone was marked deleted: by a repair,
+     * or by a migrate run where its extension declared it removed
      */
     case Deleted = 'deleted';
+
+    /**
+     * a migrate run recorded a migration its extension declared removed
+     * on a target that has nothing of the extension yet
+     */
+    case Replaced = 'replaced';
 
     /**
      * the rows of a migration were dropped: by a forget on every target,

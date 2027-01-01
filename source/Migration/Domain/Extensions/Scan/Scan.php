@@ -40,17 +40,14 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
 final readonly class Scan
 {
     /**
-     * @param array<
-     *     string,
-     *     AvailableMigrations,
-     * > $availableMigrations by extension id, in run order (`RunOrder`)
+     * @param AvailableExtensions $available those that could be read
      * @param array<string, Refusal> $refusals by extension id, in run order;
      *                                         those `refusing()` adds after
      * @param array<string, Extension> $registered every extension read,
      *                                             by its id, in run order
      */
     private function __construct(
-        public array $availableMigrations,
+        public AvailableExtensions $available,
         public array $refusals,
         public array $registered,
     ) {}
@@ -95,46 +92,30 @@ final readonly class Scan
      */
     public static function ofExtensions(array $extensions, Files $files): self
     {
-        $availableMigrations = [];
-        $refusals            = [];
-        $registered          = [];
+        $available  = [];
+        $refusals   = [];
+        $registered = [];
 
         foreach ($extensions as $extension) {
             $registered[$extension->id->value] = $extension;
 
             try {
-                $availableMigrations[$extension->id->value]
-                    = AvailableMigrations::of(
-                        $extension,
-                        $files,
-                    );
+                $available[] = AvailableMigrations::of($extension, $files);
             } catch (
                 InvalidExtensionException
                 |InvalidMigrationFileException $exception
             ) {
-                $refusals[$extension->id->value] = new Refusal(
-                    $extension->id->value,
+                $refusals[$extension->id->value] = Refusal::ofExtension(
+                    $extension->id,
                     $exception->reason,
                 );
             }
         }
 
-        return new self($availableMigrations, $refusals, $registered);
-    }
-
-    /**
-     * the extensions that could be read, in run order
-     *
-     * @return list<Extension>
-     */
-    public function extensions(): array
-    {
-        return array_values(
-            array_map(
-                static fn(AvailableMigrations $migrations): Extension
-                    => $migrations->extension,
-                $this->availableMigrations,
-            ),
+        return new self(
+            AvailableExtensions::of($available),
+            $refusals,
+            $registered,
         );
     }
 
@@ -147,7 +128,7 @@ final readonly class Scan
     public function refusing(array $refusals): self
     {
         return new self(
-            array_diff_key($this->availableMigrations, $refusals),
+            $this->available->without($refusals),
             [...$this->refusals, ...$refusals],
             $this->registered,
         );

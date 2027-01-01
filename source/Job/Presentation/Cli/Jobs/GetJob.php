@@ -103,7 +103,7 @@ final readonly class GetJob implements Tabular
     public function __invoke(array $args, array $assocArgs): void
     {
         $options = new Options($assocArgs, $this->console);
-        $jobId   = $this->argument->id($args[0] ?? '');
+        $jobId   = $this->argument->id($args[0]);
 
         try {
             $view = $this->view($jobId);

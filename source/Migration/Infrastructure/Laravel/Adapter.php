@@ -26,6 +26,8 @@ use Closure;
 use Override;
 use Polunich\Mihratsiia\Core\Migration\Domain\Batched;
 use Polunich\Mihratsiia\Core\Migration\Domain\Context;
+use Polunich\Mihratsiia\Core\Migration\Domain\Creation\MigrationWriter;
+use Polunich\Mihratsiia\Core\Migration\Domain\Creation\NewMigration;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Adapter as AdapterContract;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
@@ -48,11 +50,14 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
  *
  * whatever a runner did to a migration before calling it,
  * such as pointing it at a connection, goes into `$prepare`,
- * called before every `up()`, `down()` and `shouldRun()`
+ * called before every `up()`, `down()` and `shouldRun()`.
+ *
+ * a new migration of an extension with this adapter is a file
+ * of laravel's format too (`MigrationWriter`)
  *
  * @api
  */
-final readonly class Adapter implements AdapterContract
+final readonly class Adapter implements AdapterContract, MigrationWriter
 {
     private const string BASE_CLASS
         = 'Illuminate\Database\Migrations\Migration';
@@ -92,5 +97,48 @@ final readonly class Adapter implements AdapterContract
         return is_callable([$value, 'down'])
             ? new ReversibleAdaptedMigration($migration)
             : $migration;
+    }
+
+    /**
+     * the file `make:migration` of laravel writes without a table named.
+     * it names no `Schema`, a facade that works in an application
+     * of laravel alone, and has a `down()` only where one is asked for:
+     * a rollback calls an empty one as well
+     */
+    #[Override]
+    public function contents(NewMigration $migration): string
+    {
+        $down = '';
+
+        if ($migration->isReversible) {
+            $down = <<<'PHP'
+
+
+                    public function down(): void
+                    {
+                        // safe to run again: drop only what is there
+                    }
+                PHP;
+        }
+
+        return sprintf(
+            <<<'PHP'
+                <?php
+
+                declare(strict_types=1);
+
+                use %s;
+
+                return new class extends Migration {
+                    public function up(): void
+                    {
+                        // safe to run again: create what is missing
+                    }%s
+                };
+
+                PHP,
+            self::BASE_CLASS,
+            $down,
+        );
     }
 }

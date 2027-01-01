@@ -25,7 +25,7 @@ the one row is the overview, with these fields:
 - `outstanding_count`, `int`: the migrations of the installation, of the network and of the site a migrate run of the site would apply, the failed ones included
 - `failed_count`, `int`: the failed migrations of the installation, of the network and of the site
 - `invalid_count`, `int`: the applied migrations of the installation, of the network and of the site a migrate run refuses their extension over
-- `refusal_count`, `int`: the extensions a migrate run of the site would refuse, which hold back a migration of the installation, of the network or of the site
+- `refusal_count`, `int`: the extensions and migrations a migrate run of the site would refuse, which hold back a migration of the installation, of the network or of the site
 
 ## exit status
 

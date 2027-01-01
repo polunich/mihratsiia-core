@@ -12,6 +12,8 @@ the classes, interfaces and enums of the public API reference, with their public
 
 the names and the order of the parameters of every method the reference lists, so code outside may pass them by name.
 
+the file `testing.php` of the package by its path: a test that requires it reaches the types of the public API reference where WordPress is not loaded.
+
 a hook keeps its name and its parameters. a minor version may append a parameter to a hook, which reaches a callback only where it accepts that many arguments.
 
 the commands of the WP-CLI reference with their arguments, their options, the fields of their formatted output and their exit codes.
@@ -20,9 +22,11 @@ the addresses of the REST API with their methods and parameters, and the fields 
 
 the checksum of a migration file, which the ledger keeps and a baseline entry takes: the SHA-256 of its contents in lowercase hex digits, with `\r\n` hashed as `\n` and a leading byte order mark left out.
 
+the use of the tables by older copies of the core. the sites of an installation share the tables, and each runs the newest copy its own plugins and themes bundle. a copy of a newer minor version that upgrades the tables leaves them usable by every copy that could use them before: that of another site, or the one that runs here again once the plugin with the newer copy is deactivated. only a major version may raise the lowest version of the core that may use the tables, and a copy below it refuses to read and to write them.
+
 ## what is not promised
 
-code the references do not list, and whatever is marked `@internal`; the tables of the core and their columns; the words of messages and of the output of WP-CLI outside its fields; and the form of the JSON files that hold the pages of this documentation as data.
+code the references do not list, and whatever is marked `@internal`; the paths of the other files of the package; the tables of the core and their columns; the words of messages and of the output of WP-CLI outside its fields; and the form of the JSON files that hold the pages of this documentation as data.
 
 ## implementing and calling
 
@@ -35,11 +39,15 @@ the classes of the reference are final: code outside extends none of them, so a 
 ### interfaces code outside may implement
 
 - `Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Adapter`
+- `Polunich\Mihratsiia\Core\Migration\Domain\Creation\MigrationWriter`
 - `Polunich\Mihratsiia\Core\Migration\Domain\Baselines\Baseline`
 - `Polunich\Mihratsiia\Core\Migration\Domain\Migration`
 - `Polunich\Mihratsiia\Core\Migration\Domain\Batched`
 - `Polunich\Mihratsiia\Core\Migration\Domain\Reversible`
+- `Polunich\Mihratsiia\Core\Migration\Domain\BatchedReversible`
 - `Polunich\Mihratsiia\Core\Migration\Domain\Conditional`
+- `Polunich\Mihratsiia\Core\Seed\Domain\Seed`
+- `Polunich\Mihratsiia\Core\Seed\Domain\Batched`
 
 ### sealed interfaces
 
@@ -63,6 +71,7 @@ the codes of a `Reason` grow as well: a minor version may add one, so code that 
 ### exhaustive fields of WP-CLI
 
 - `wp mihratsiia migration status`, field `is_outstanding`
+- `wp mihratsiia migration status`, field `is_automatic`
 - `wp mihratsiia migration status`, field `checksum`
 - `wp mihratsiia migration run list`, field `state`
 - `wp mihratsiia migration run list`, field `conclusion`

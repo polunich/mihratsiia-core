@@ -35,7 +35,7 @@ use Polunich\Mihratsiia\Core\Shared\Presentation\Wordings;
 /**
  * a reason in the words of whoever reads it: why a job stopped,
  * why a site of it ended as it did,
- * and what a request of a job was refused for (`own()`);
+ * and what a request of a job was refused for (`ofModule()`);
  * a reason of another module, which a job keeps
  * as its sites and its work tell it, is worded by the wordings of every module
  *
@@ -51,7 +51,7 @@ final class Wording
     public static function of(Reason $reason): string
     {
         return new Wordings(
-            [QualifiedName::PLATFORM_NAMESPACE => [self::own(...)]],
+            [QualifiedName::PLATFORM_NAMESPACE => [self::ofModule(...)]],
         )->of(
             $reason,
         );
@@ -60,7 +60,7 @@ final class Wording
     /**
      * the words of a reason this module tells, null for any other
      */
-    public static function own(Reason $reason): ?string
+    public static function ofModule(Reason $reason): ?string
     {
         return match ($reason->code) {
             NotFoundException::NOT_FOUND => sprintf(

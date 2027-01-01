@@ -24,6 +24,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks;
 
 use Closure;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\RenewCheck;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateReport;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Vendor\Psr\Log\LoggerInterface;
 use Throwable;
@@ -34,25 +35,22 @@ use Throwable;
  * as an administrator of the site opens a page of the admin,
  * where the plugins or the theme changed
  * since the last check or the code registers something else than it kept,
- * and once an hour by an event of WP-Cron, which reads the files
- * and the ledger as well. it applies nothing and starts no job.
+ * and by an event of WP-Cron (`CheckSchedule`), which reads the files
+ * and the ledger as well, and first applies the migrations
+ * of the extensions that migrate automatically (`MigrateSiteAutomatically`).
+ * a page applies nothing, so nobody waits for a migration:
+ * it makes the event due.
  * a failure is logged, and the page or the other events go on
  */
 final readonly class CheckSiteAutomatically
 {
-    public const string FILTER
-        = 'mihratsiia_migration_checks_site_automatically';
-
-    /**
-     * the hook of the event of WP-Cron that checks the site
-     */
-    public const string CRON_HOOK = 'mihratsiia_migration_check_site';
-
     /**
      * @param Closure(): RenewCheck $renewCheck
      * @param SiteId $siteId the site of this process, which the log names
      */
     public function __construct(
+        private CheckSchedule $schedule,
+        private MigrateSiteAutomatically $migrateSite,
         private Closure $renewCheck,
         private SiteId $siteId,
         private LoggerInterface $logger,
@@ -60,104 +58,90 @@ final readonly class CheckSiteAutomatically
 
     public function boot(): void
     {
-        add_action(self::CRON_HOOK, [$this, 'check']);
+        add_action(CheckSchedule::HOOK, [$this, 'check']);
         // fires for a page alone, before it is drawn: `admin_init` fires
         // for the requests of scripts too
         add_action('current_screen', [$this, 'checkChanged']);
     }
 
     /**
-     * schedules the first check of the site, due at once,
-     * where none is scheduled; called on each request, which it costs
-     * no query, as wordpress loads its events with its options
-     */
-    public function schedule(): void
-    {
-        if (
-            wp_installing()
-            || false !== wp_next_scheduled(self::CRON_HOOK)
-            || ! self::isOn()
-        ) {
-            return;
-        }
-
-        wp_schedule_single_event(time(), self::CRON_HOOK);
-    }
-
-    /**
-     * checks the site and schedules the next check in an hour,
-     * the shortest interval wordpress itself knows (`wp_get_schedules()`).
-     * the event is single: a recurring one would fire on after the last plugin
-     * or theme that bundles the core is gone,
-     * and none of them is told to unschedule it as it is deactivated.
-     * the next is scheduled before the check, so a check
-     * that kills its process is tried again in an hour, not on the next request
+     * applies what the site applies automatically and checks it.
+     * the next event is scheduled before that, so a migration or a check
+     * that kills its process is not tried again on the next request
      */
     public function check(): void
     {
-        if (! self::isOn()) {
+        if (! $this->schedule->isOn()) {
             return;
         }
 
-        $next = wp_next_scheduled(self::CRON_HOOK);
+        $this->schedule->scheduleNext();
 
-        // an event ahead already goes on from here; one that is due
-        // is this one, where what runs the events removes it afterwards
-        if (false === $next || $next <= time()) {
-            wp_schedule_single_event(
-                time() + HOUR_IN_SECONDS,
-                self::CRON_HOOK,
-            );
+        $report = $this->migrated();
+
+        // a run checks its site as it ends
+        if (null === $report) {
+            $this->renew();
+        } elseif (! $report->isComplete() && $report->hasProgressed()) {
+            $this->schedule->makeDue();
         }
-
-        $this->logFailure(fn() => ($this->renewCheck)()());
     }
 
     /**
      * checks the site where its code registers something else
-     * than its last check kept
+     * than its last check kept, and has the event apply
+     * what the code that changed brought
      */
     public function checkChanged(): void
     {
-        if (! current_user_can('manage_options') || ! self::isOn()) {
+        if (! current_user_can('manage_options') || ! $this->schedule->isOn()) {
             return;
         }
 
-        $this->logFailure(fn() => ($this->renewCheck)()->ofChangedSite());
-    }
-
-    private static function isOn(): bool
-    {
-        /**
-         * filters whether the core checks the site on its own, once its tables
-         * are made: as an administrator of the site opens a page of the admin,
-         * where the code registers something else than the last check kept,
-         * and once an hour by the event `mihratsiia_migration_check_site`
-         * of WP-Cron. a check applies nothing
-         *
-         * @param bool $checksSite false leaves the site to the checks
-         *                         an operator starts
-         */
-        // the name is `FILTER`, which starts with `mihratsiia_`
-        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-        return (bool) apply_filters(self::FILTER, true);
+        try {
+            if (($this->renewCheck)()->ofChangedSite()) {
+                $this->schedule->makeDue();
+            }
+        } catch (Throwable $exception) {
+            $this->logFailedCheck($exception);
+        }
     }
 
     /**
-     * @param Closure(): void $check
+     * what the automatic migrate run of the site came to,
+     * null where none ran or it failed, which is logged
      */
-    private function logFailure(Closure $check): void
+    private function migrated(): ?MigrateReport
     {
         try {
-            $check();
+            return ($this->migrateSite)();
         } catch (Throwable $exception) {
             $this->logger->error(
-                'the automatic check of site {siteId} failed',
+                'the automatic migrate run of site {siteId} failed',
                 [
                     'siteId'    => $this->siteId->value,
                     'exception' => $exception,
                 ],
             );
+
+            return null;
         }
+    }
+
+    private function renew(): void
+    {
+        try {
+            ($this->renewCheck)()();
+        } catch (Throwable $exception) {
+            $this->logFailedCheck($exception);
+        }
+    }
+
+    private function logFailedCheck(Throwable $exception): void
+    {
+        $this->logger->error(
+            'the automatic check of site {siteId} failed',
+            ['siteId' => $this->siteId->value, 'exception' => $exception],
+        );
     }
 }

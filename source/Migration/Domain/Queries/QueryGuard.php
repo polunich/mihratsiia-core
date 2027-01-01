@@ -23,10 +23,10 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Migration\Domain\Queries;
 
 /**
- * runs a call into a migration so that a query of it that fails fails the call:
- * a migration reports a failure only by throwing,
- * while the database API a migration writes through may report one
- * by its answer alone, which a migration may leave unread.
+ * runs a call of code at its target so that a query of it that fails
+ * fails the call: the code reports a failure only by throwing,
+ * while the database API it writes through may report one
+ * by its answer alone, which the code may leave unread.
  * once a query of the call fails,
  * no later query of the call that may change data reaches the database,
  * so nothing builds on the change that failed

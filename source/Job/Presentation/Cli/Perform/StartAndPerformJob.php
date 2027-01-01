@@ -161,11 +161,11 @@ final readonly class StartAndPerformJob
     /**
      * whether the job covers more than the site of the command
      *
-     * @param SiteId $servedId one site the job covers
+     * @param SiteId $siteId one site the job covers
      */
-    private function coversOtherSites(Job $job, SiteId $servedId): bool
+    private function coversOtherSites(Job $job, SiteId $siteId): bool
     {
         return $job->siteCount > 1
-            || ! $servedId->equals(($this->sites)()->ownId());
+            || ! $siteId->equals(($this->sites)()->servedId());
     }
 }

@@ -2,11 +2,11 @@
 
 the commands of the core
 
-each kind of work has a group of its own, `migration` for the migrations of the plugins and themes, `job` for the jobs that carry that work out, `site` for the sites of the network and what each module keeps of them, `core-copy` for the copies of the core they bundle; `uninstall` drops what the core keeps, all of it at once; `serve` is the command a process of another site answers by, which the core runs itself
+each kind of work has a group of its own, `migration` for the migrations of the plugins and themes, `seed` for the data they fill their tables with, `job` for the jobs that carry that work out, `site` for the sites of the network and what each module keeps of them, `core-copy` for the copies of the core they bundle; `uninstall` drops what the core keeps, all of it at once; `serve` is the command a process of another site answers by, which the core runs itself
 
 ## commands
 
-- [`wp mihratsiia migration`](wp-cli/migration.md): applies and inspects the database migrations of installed plugins and themes
+- [`wp mihratsiia migration`](wp-cli/migration.md): applies, inspects and creates the database migrations of plugins and themes
 - [`wp mihratsiia migration status`](wp-cli/migration/status.md): shows where every migration stands, keeping nothing
 - [`wp mihratsiia migration check`](wp-cli/migration/check.md): checks the site: reads each migration, keeps the counts the network lists
 - [`wp mihratsiia migration migrate`](wp-cli/migration/migrate.md): applies every outstanding migration
@@ -14,6 +14,7 @@ each kind of work has a group of its own, `migration` for the migrations of the 
 - [`wp mihratsiia migration rollback`](wp-cli/migration/rollback.md): rolls back one migrate run: undoes its versioned migrations, newest first
 - [`wp mihratsiia migration hand-over`](wp-cli/migration/hand-over.md): hands an extension id over to the code that registers it on this site
 - [`wp mihratsiia migration forget`](wp-cli/migration/forget.md): forgets the rows and the owner the ledger keeps of an extension id
+- [`wp mihratsiia migration create`](wp-cli/migration/create.md): creates the file of a new migration of a plugin or theme
 - [`wp mihratsiia migration network-overview`](wp-cli/migration/network-overview.md): reads the migrations of the network at a glance
 - [`wp mihratsiia migration network-overview get`](wp-cli/migration/network-overview/get.md): shows the migrations of the network at a glance, keeping nothing
 - [`wp mihratsiia migration site-overview`](wp-cli/migration/site-overview.md): reads the migrations of a site at a glance
@@ -23,6 +24,14 @@ each kind of work has a group of its own, `migration` for the migrations of the 
 - [`wp mihratsiia migration run get`](wp-cli/migration/run/get.md): shows one run
 - [`wp mihratsiia migration outcome`](wp-cli/migration/outcome.md): reads what each migration came to in a run of the history
 - [`wp mihratsiia migration outcome list`](wp-cli/migration/outcome/list.md): lists what each migration came to in a run
+- [`wp mihratsiia seed`](wp-cli/seed.md): fills the tables of plugins and themes with data for development or tests
+- [`wp mihratsiia seed list`](wp-cli/seed/list.md): lists the seeds of the plugins and themes this site runs
+- [`wp mihratsiia seed run`](wp-cli/seed/run.md): fills the tables of plugins and themes with the data of their seeds
+- [`wp mihratsiia seed create`](wp-cli/seed/create.md): creates the file of a new seed of a plugin or theme
+- [`wp mihratsiia seed outcome`](wp-cli/seed/outcome.md): reads what each seed came to on each target in a job
+- [`wp mihratsiia seed outcome list`](wp-cli/seed/outcome/list.md): lists what each seed came to on each target in a job
+- [`wp mihratsiia seed refusal`](wp-cli/seed/refusal.md): reads which plugins and themes a job did not seed, and why
+- [`wp mihratsiia seed refusal list`](wp-cli/seed/refusal/list.md): lists the plugins and themes whose seeds a job did not run, and why
 - [`wp mihratsiia job`](wp-cli/job.md): reads, performs, stops and deletes the jobs of the core
 - [`wp mihratsiia job list`](wp-cli/job/list.md): lists the jobs the history keeps
 - [`wp mihratsiia job get`](wp-cli/job/get.md): shows one job

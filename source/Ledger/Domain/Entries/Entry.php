@@ -38,9 +38,17 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 final readonly class Entry
 {
     /**
-     * @param RunId|null $runId the run of the last attempt,
-     *                          none for a baseline
-     * @param string|null $progress the cursor a batched migration resumes at
+     * @param RunId|null $runId the run of the last attempt that ended,
+     *                          or of the one that runs, none for a baseline
+     * @param RunId|null $applyingRunId the migrate run that applied
+     *                                  the migration whole, by which
+     *                                  a rollback of that run finds the row;
+     *                                  none where no run did, and once
+     *                                  the migration is undone whole,
+     *                                  begun again or marked deleted
+     * @param string|null $progress the cursor a batched migration resumes at;
+     *                              where a run applied it whole,
+     *                              that its undoing does
      *
      * @throws InvalidArgumentException when no row holds
      *                                  the state (`State::isRecorded()`)
@@ -50,6 +58,7 @@ final readonly class Entry
         public State $state,
         public ?Checksum $checksum,
         public ?RunId $runId,
+        public ?RunId $applyingRunId,
         public ?DateTimeImmutable $startTime,
         public ?DateTimeImmutable $finishTime,
         public int $durationMilliseconds,
@@ -76,8 +85,29 @@ final readonly class Entry
             State::Baseline,
             $checksum,
             null,
+            null,
             $applicationTime,
             $applicationTime,
+            0,
+            null,
+            null,
+        );
+    }
+
+    /**
+     * a removed migration on a target its extension came to without it,
+     * as the run of the attempt records it
+     */
+    public static function replaced(EntryId $id, Attempt $attempt): self
+    {
+        return new self(
+            $id,
+            State::Replaced,
+            null,
+            $attempt->runId,
+            null,
+            $attempt->startTime,
+            $attempt->startTime,
             0,
             null,
             null,
@@ -97,6 +127,7 @@ final readonly class Entry
             State::Running,
             $checksum,
             $attempt->runId,
+            null,
             $attempt->startTime,
             null,
             0,
@@ -122,6 +153,7 @@ final readonly class Entry
             State::Failed,
             $checksum,
             $attempt->runId,
+            null,
             $attempt->startTime,
             $finishTime,
             $durationMilliseconds,
@@ -131,8 +163,60 @@ final readonly class Entry
     }
 
     /**
+     * the cursor the migration is applied on from, null where it starts anew:
+     * once a run applied it whole, the cursor belongs to the steps
+     * that undo it, and tells nothing of what is left to apply
+     */
+    public function applyingCursor(): ?string
+    {
+        return null === $this->applyingRunId ? $this->progress : null;
+    }
+
+    /**
+     * whether something of the migration is left on the target that builds
+     * on the migrations it needs (`State::reliesOnOthers()`)
+     */
+    public function reliesOnOthers(): bool
+    {
+        return $this->state->reliesOnOthers(
+            hasRemains: null !== $this->applyingRunId
+                || null !== $this->progress,
+        );
+    }
+
+    /**
+     * whether the migration was applied whole before it was marked deleted
+     */
+    public function isDeletedAfterApplied(): bool
+    {
+        return State::Deleted === $this->state && null === $this->progress;
+    }
+
+    /**
+     * whether the migration was marked deleted while it was paused
+     * between two of its steps, which leaves its cursor
+     */
+    public function isDeletedBetweenSteps(): bool
+    {
+        return State::Deleted === $this->state && null !== $this->progress;
+    }
+
+    /**
+     * whether the migration was applied by the time the other one began.
+     * a baseline began and ended as it was recorded
+     */
+    public function precedes(self $other): bool
+    {
+        return $this->state->isApplied()
+            && null !== $this->finishTime
+            && null !== $other->startTime
+            && $this->finishTime->getTimestamp()
+                <= $other->startTime->getTimestamp();
+    }
+
+    /**
      * this row taken over by a new attempt: a batched migration resumes
-     * at its cursor
+     * at its cursor, one undone in part starts anew
      */
     public function begunAgain(Attempt $attempt, Checksum $checksum): self
     {
@@ -141,11 +225,12 @@ final readonly class Entry
             State::Running,
             $checksum,
             $attempt->runId,
+            null,
             $attempt->startTime,
             null,
             0,
             null,
-            $this->progress,
+            $this->applyingCursor(),
         );
     }
 
@@ -161,6 +246,7 @@ final readonly class Entry
             State::Applied,
             $this->checksum,
             $this->runId,
+            $this->runId,
             $this->startTime,
             $finishTime,
             $durationMilliseconds,
@@ -170,9 +256,9 @@ final readonly class Entry
     }
 
     /**
-     * this row taken over by a rollback before `down()` runs:
-     * it keeps the migrate run that applied it, so a rollback of that run cut
-     * off after `down()` finds it again
+     * this row taken over by a rollback before it calls the migration:
+     * it tells of the attempt before until this one ends, but not of its error,
+     * and keeps the cursor an earlier rollback left it at
      */
     public function rollingBack(): self
     {
@@ -181,6 +267,50 @@ final readonly class Entry
             State::RollingBack,
             $this->checksum,
             $this->runId,
+            $this->applyingRunId,
+            $this->startTime,
+            $this->finishTime,
+            $this->durationMilliseconds,
+            null,
+            $this->progress,
+        );
+    }
+
+    /**
+     * `down()` undid the migration whole: the row tells of that attempt alone,
+     * and keeps no checksum, so its file may change or go
+     */
+    public function rolledBack(
+        Attempt $attempt,
+        DateTimeImmutable $finishTime,
+        int $durationMilliseconds,
+    ): self {
+        return new self(
+            $this->id,
+            State::RolledBack,
+            null,
+            $attempt->runId,
+            null,
+            $attempt->startTime,
+            $finishTime,
+            $durationMilliseconds,
+            null,
+            null,
+        );
+    }
+
+    /**
+     * the migration applied and its file gone since:
+     * the row keeps telling of the run that applied it
+     */
+    public function deleted(): self
+    {
+        return new self(
+            $this->id,
+            State::Deleted,
+            $this->checksum,
+            $this->runId,
+            null,
             $this->startTime,
             $this->finishTime,
             $this->durationMilliseconds,
@@ -190,7 +320,7 @@ final readonly class Entry
     }
 
     /**
-     * a batched migration past one more step,
+     * a batched migration past one more step, applied or undone,
      * which a later attempt resumes after
      */
     public function progressed(string $cursor): self
@@ -200,6 +330,7 @@ final readonly class Entry
             $this->state,
             $this->checksum,
             $this->runId,
+            $this->applyingRunId,
             $this->startTime,
             $this->finishTime,
             $this->durationMilliseconds,
@@ -221,6 +352,7 @@ final readonly class Entry
             State::Paused,
             $this->checksum,
             $this->runId,
+            null,
             $this->startTime,
             $finishTime,
             $durationMilliseconds,
@@ -232,8 +364,9 @@ final readonly class Entry
     /**
      * the attempt threw: the row tells of it alone,
      * whichever attempt it told of before,
-     * and keeps its checksum and the cursor of a batched migration
-     * for the retry
+     * and keeps its checksum and, for the retry, its cursor.
+     * a rollback that threw, or a migrate run that did so before it began,
+     * leaves the run whose rollback goes on with what is left
      */
     public function failed(
         Attempt $attempt,
@@ -246,6 +379,7 @@ final readonly class Entry
             State::Failed,
             $this->checksum,
             $attempt->runId,
+            $this->applyingRunId,
             $attempt->startTime,
             $finishTime,
             $durationMilliseconds,

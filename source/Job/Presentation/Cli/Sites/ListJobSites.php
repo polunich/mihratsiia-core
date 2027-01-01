@@ -138,7 +138,7 @@ final readonly class ListJobSites implements Tabular
     public function __invoke(array $args, array $assocArgs): void
     {
         $options     = new Options($assocArgs, $this->console);
-        $jobId       = $this->argument->id($args[0] ?? '');
+        $jobId       = $this->argument->id($args[0]);
         $conclusions = $this->conclusionOption->conclusions($options);
         $query       = new Query(
             null === $conclusions

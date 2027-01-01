@@ -44,7 +44,7 @@ final class Context
     private array $messages = [];
 
     /**
-     * @internal built by the runner
+     * @internal built by the core, for a run and for a test alike
      */
     public function __construct(
         public readonly MigrationId $migrationId,
@@ -77,7 +77,7 @@ final class Context
     }
 
     /**
-     * @internal
+     * the lines the migration logged so far, in their order
      *
      * @return list<string>
      */

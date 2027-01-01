@@ -20,7 +20,12 @@
 
 declare(strict_types=1);
 
+// the message of an exception is plain text, which escaping as HTML would alter
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped
+
 namespace Polunich\Mihratsiia\Core\Migration\Domain\Identity;
+
+use InvalidArgumentException;
 
 /**
  * a migration among those of every extension:
@@ -34,6 +39,33 @@ final readonly class MigrationId
         public ExtensionId $extensionId,
         public MigrationName $migrationName,
     ) {}
+
+    /**
+     * the migration a label names, as `label()` writes it
+     *
+     * @internal
+     *
+     * @throws InvalidArgumentException when the text is no such label,
+     *                                  or a part of it breaks its rule
+     */
+    public static function ofLabel(string $label): self
+    {
+        $parts = explode('/', $label);
+
+        if (2 !== count($parts)) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    'the label of a migration is <extension id>/<migration name>, "%s" given',
+                    $label,
+                ),
+            );
+        }
+
+        return new self(
+            new ExtensionId($parts[0]),
+            new MigrationName($parts[1]),
+        );
+    }
 
     public function equals(self $other): bool
     {

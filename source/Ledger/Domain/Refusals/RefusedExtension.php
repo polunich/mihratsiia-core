@@ -34,10 +34,12 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 
 /**
- * an extension a migrate run refuses, and why. its migrations are known
- * where its files, its owner and its baseline could be read: it is refused
- * over an applied migration that is invalid, or over a refused extension
- * it runs after, and a status still lists what it brings
+ * an extension a migrate run refuses, and why.
+ * its migrations are known where its files, its owner and its baseline
+ * could be read: it is refused over an applied migration that is invalid,
+ * over a removed one that a target jumped over,
+ * or over a refused extension it runs after,
+ * and a status still lists what it brings
  *
  * @internal
  */
@@ -45,17 +47,24 @@ final readonly class RefusedExtension
 {
     /**
      * @param AvailableMigrations|null $migrations null where they are not known
+     * @param TargetKind|null $unappliedKind the kind of target that jumped over
+     *                                       a removed migration
+     *                                       (`UnappliedRemovals`),
+     *                                       null where it is refused
+     *                                       over anything else
      */
     public function __construct(
         public Extension $extension,
         public Reason $reason,
         public ?AvailableMigrations $migrations = null,
+        private ?TargetKind $unappliedKind = null,
     ) {}
 
     /**
-     * whether the refusal keeps a migration from being applied on the target:
-     * the extension is active there, and a file of it is outstanding there
-     * (`StatusEntry::isOutstanding()`) or, its migrations not known,
+     * whether the refusal keeps a migrate run from a migration on the target:
+     * the extension is active there,
+     * and the run would consider a file of it (`StatusEntry::isConsidered()`),
+     * the target jumped over a removed one or, its migrations not known,
      * it registers a directory of the target's kind
      *
      * @param array<string, Entry> $rows the rows of the extension
@@ -70,6 +79,10 @@ final readonly class RefusedExtension
             return false;
         }
 
+        if ($target->kind() === $this->unappliedKind) {
+            return true;
+        }
+
         if (null === $this->migrations) {
             return null !== $this->extension->directory($target->kind());
         }
@@ -81,7 +94,7 @@ final readonly class RefusedExtension
                 $rows[$file->name->value] ?? null,
             );
 
-            if ($status->isOutstanding()) {
+            if ($status->isConsidered()) {
                 return true;
             }
         }
@@ -97,8 +110,8 @@ final readonly class RefusedExtension
      */
     public function refusal(array $targetKinds): Refusal
     {
-        return new Refusal(
-            $this->extension->id->value,
+        return Refusal::ofExtension(
+            $this->extension->id,
             $this->reason,
             $targetKinds,
         );

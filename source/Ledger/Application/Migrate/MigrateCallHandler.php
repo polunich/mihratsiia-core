@@ -82,7 +82,7 @@ final readonly class MigrateCallHandler implements CallHandler
             $call->jobId,
         );
 
-        $siteId = $this->sites->ownId();
+        $siteId = $this->sites->servedId();
 
         $coversSite = $call->selection->includesSite($siteId)
             || $call->selection->isNetworkAlone();

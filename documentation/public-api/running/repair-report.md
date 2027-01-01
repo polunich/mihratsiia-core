@@ -8,8 +8,8 @@ what a repair changed, and what it refused
 
 ## properties
 
-- `readonly list<`[`MigrationId`](../values/migration-id.md)`> $realignedMigrationIds`: migrations whose checksum now matches the edited file
-- `readonly list<`[`MigrationId`](../values/migration-id.md)`> $deletedMigrationIds`: migrations whose file is gone, now marked deleted
+- `readonly list<`[`RepairedMigration`](../running/repaired-migration.md)`> $realignedMigrations`: those whose checksum was made to match the edited file
+- `readonly list<`[`RepairedMigration`](../running/repaired-migration.md)`> $deletedMigrations`: those marked deleted, as their file is gone
 - `readonly list<`[`ForgottenTarget`](../running/forgotten-target.md)`> $forgottenTargets`: the sites and networks that no longer exist, whose rows it dropped
 
 ## methods

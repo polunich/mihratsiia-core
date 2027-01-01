@@ -36,6 +36,7 @@ enum Direction: string
 
     /**
      * the change is undone, by `down()`
+     * or by the steps of `BatchedReversible`
      */
     case Down = 'down';
 }

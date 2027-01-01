@@ -27,8 +27,8 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Registrations;
 
 use InvalidArgumentException;
 use LogicException;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\PendingBaseline;
-use Polunich\Mihratsiia\Core\Migration\Domain\Baselines\BaselineEntry;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\PendingBaseline;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Declarations\Declarations;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InstalledCode;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
@@ -68,8 +68,14 @@ final readonly class Registration
     public array $directories;
 
     /**
+     * what the extension declares of its migrations beside their files
+     */
+    public Declarations $declarations;
+
+    /**
      * @param array<value-of<TargetKind>, string> $directories
      * @param array<array-key, string|null> $after
+     * @param array<array-key, bool> $neededExtensions
      */
     private function __construct(
         public ExtensionId $extensionId,
@@ -100,6 +106,16 @@ final readonly class Registration
          * of the extension, and where it has no baseline
          */
         public ?PendingBaseline $baseline,
+        ?Declarations $declarations,
+        /**
+         * @var array<array-key, bool> by the id of each other extension
+         *                             a migration of this one needs one of
+         *                             (`Extension::withDependencies()`),
+         *                             whether the site registers it:
+         *                             only a site that registers both
+         *                             can apply the migration
+         */
+        public array $neededExtensions,
     ) {
         if (null === $owner && Activation::Network === $activation) {
             throw new InvalidArgumentException(
@@ -129,7 +145,8 @@ final readonly class Registration
             );
         }
 
-        $this->directories = $ordered;
+        $this->directories  = $ordered;
+        $this->declarations = $declarations ?? Declarations::none();
     }
 
     /**
@@ -137,6 +154,9 @@ final readonly class Registration
      *                                                         the directory
      *                                                         of the owner
      * @param array<array-key, string|null> $after
+     * @param Declarations|null $declarations null where the code
+     *                                        declares nothing
+     * @param array<array-key, bool> $neededExtensions
      *
      * @throws InvalidArgumentException when no directory is named
      *                                  or one is empty, or the extension
@@ -149,6 +169,8 @@ final readonly class Registration
         array $directories,
         array $after,
         ?PendingBaseline $baseline,
+        ?Declarations $declarations = null,
+        array $neededExtensions = [],
     ): self {
         return new self(
             $extensionId,
@@ -159,6 +181,8 @@ final readonly class Registration
             $directories,
             $after,
             $baseline,
+            $declarations,
+            $neededExtensions,
         );
     }
 
@@ -168,6 +192,9 @@ final readonly class Registration
      *
      * @param array<value-of<TargetKind>, string> $directories each absolute
      * @param array<array-key, string|null> $after
+     * @param Declarations|null $declarations null where the code
+     *                                        declares nothing
+     * @param array<array-key, bool> $neededExtensions
      *
      * @throws InvalidArgumentException when the code is said
      *                                  to run on the whole network,
@@ -184,6 +211,8 @@ final readonly class Registration
         array $directories,
         array $after,
         ?PendingBaseline $baseline,
+        ?Declarations $declarations = null,
+        array $neededExtensions = [],
     ): self {
         return new self(
             $extensionId,
@@ -194,6 +223,8 @@ final readonly class Registration
             $directories,
             $after,
             $baseline,
+            $declarations,
+            $neededExtensions,
         );
     }
 
@@ -238,42 +269,41 @@ final readonly class Registration
 
     /**
      * the digest of everything the registration holds:
-     * two sites whose code registers the extension alike give the same one.
-     * of a baseline that could not be read it tells that alone,
-     * not what was thrown, which may differ from site to site;
-     * of an entry a baseline declares for a site,
-     * the migration and the checksum, not the site kept with it
+     * two sites whose code registers the extension alike give the same one
+     * (`PendingBaseline::facts()` tells what of a baseline may differ)
      *
      * @return string `DIGEST_LENGTH` lowercase hex digits
      */
     public function digest(): string
     {
-        $lines = [
+        $facts = [
             'extension ' . $this->extensionId->value,
-            $this->codeLine(),
+            $this->codeFact(),
             'activation ' . $this->activation->value,
         ];
 
         foreach ($this->directories as $kind => $directory) {
-            $lines[] = 'directory ' . $kind . ' ' . base64_encode($directory);
+            $facts[] = 'directory ' . $kind . ' ' . base64_encode($directory);
         }
 
         foreach ($this->after as $id => $digest) {
             // PHP keeps an id of digits alone as an integer key
-            $lines[] = 'after ' . (string) $id . ' ' . ($digest ?? '-');
+            $facts[] = 'after ' . (string) $id . ' ' . ($digest ?? '-');
         }
 
-        if (null !== $this->baseline) {
-            $lines[] = null === $this->baseline->failure
-                ? 'baseline'
-                : 'baseline unreadable';
+        array_push($facts, ...$this->declarations->facts());
 
-            foreach ($this->baseline->entries as $entry) {
-                $lines[] = self::baselineLine($entry);
-            }
+        foreach ($this->neededExtensions as $id => $isRegistered) {
+            // PHP keeps an id of digits alone as an integer key
+            $facts[] = implode(
+                ' ',
+                ['needed', (string) $id, $isRegistered ? 'registered' : '-'],
+            );
         }
 
-        return hash(self::ALGORITHM, implode("\n", $lines));
+        array_push($facts, ...$this->baseline?->facts() ?? []);
+
+        return hash(self::ALGORITHM, implode("\n", $facts));
     }
 
     /**
@@ -292,43 +322,18 @@ final readonly class Registration
                 $path,
                 $directories,
                 $after,
-            );
+            )->declaring($this->declarations);
         } catch (InvalidExtensionException $exception) {
             // the constructor holds what an extension checks
             throw new LogicException($exception->getMessage(), 0, $exception);
         }
     }
 
-    private static function baselineLine(BaselineEntry $entry): string
-    {
-        $fields = [
-            $entry->migrationName->value,
-            $entry->checksum->value ?? '-',
-        ];
-
-        $kind = $entry->target->kind()->value;
-
-        if ($entry->target->isSite()) {
-            return implode(' ', ['baseline', $kind, 'entry', ...$fields]);
-        }
-
-        return implode(
-            ' ',
-            [
-                'baseline',
-                $kind,
-                'entry',
-                ...$fields,
-                $entry->applicationTime?->getTimestamp() ?? '-',
-            ],
-        );
-    }
-
     /**
      * the code as the digest tells it: its owner, or the kind and the path
      * its factory took where it has none
      */
-    private function codeLine(): string
+    private function codeFact(): string
     {
         if (null === $this->owner) {
             return 'code ' . $this->ownerKind->value . ' '

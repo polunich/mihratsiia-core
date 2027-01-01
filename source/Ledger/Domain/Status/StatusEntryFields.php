@@ -107,6 +107,18 @@ final readonly class StatusEntryFields
     }
 
     /**
+     * whether a site applies the migration with no operator asking for it
+     */
+    public static function isAutomatic(): Field
+    {
+        return new Field(
+            'isAutomatic',
+            FieldKind::Boolean,
+            [Comparison::Equal],
+        );
+    }
+
+    /**
      * null as `ChecksumState::of()` gives none
      */
     public static function checksum(): Field
@@ -146,6 +158,7 @@ final readonly class StatusEntryFields
             self::targetKind(),
             self::state(),
             self::isOutstanding(),
+            self::isAutomatic(),
             self::checksum(),
             self::startTime(),
             self::finishTime(),
@@ -201,6 +214,9 @@ final readonly class StatusEntryFields
             self::isOutstanding()->name
                 => static fn(StatusEntry $entry): bool
                     => $entry->isOutstanding(),
+            self::isAutomatic()->name
+                => static fn(StatusEntry $entry): bool
+                    => $entry->isAutomatic,
             self::checksum()->name
                 => static fn(StatusEntry $entry): ?string
                     => ChecksumState::of($entry)?->value,

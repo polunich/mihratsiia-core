@@ -25,6 +25,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\Wire;
 use Override;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetCall;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetReport;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\Wire\Shapes as MigrationShapes;
 use Polunich\Mihratsiia\Core\Site\Domain\Call;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\CallCodec;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Wire\Members;
@@ -69,7 +70,7 @@ final readonly class ForgetCallCodec implements CallCodec
     public function decodeCall(array $fields): ForgetCall
     {
         return new ForgetCall(
-            Shapes::decodeExtensionId(
+            MigrationShapes::decodeExtensionId(
                 Members::string($fields, 'extensionId'),
                 'extensionId',
             ),

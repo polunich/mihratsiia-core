@@ -25,13 +25,15 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\ParametersCodec;
+use Polunich\Mihratsiia\Core\Job\Infrastructure\StoredMembers;
 use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\RollBackParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Filter;
 
 /**
  * the parameters of a rollback job as its row keeps them:
- * the migrate run it undoes, the latest where it names none, and the limits
+ * the migrate run it undoes, the latest where it names none, the limits
+ * and whether its sites are called again
  *
  * @implements ParametersCodec<RollBackParameters>
  */
@@ -53,8 +55,9 @@ final readonly class RollBackParametersCodec implements ParametersCodec
     public function encode(Parameters $parameters): array
     {
         return [
-            'runId'  => $parameters->runId?->value,
-            'limits' => JobParameterMembers::limits($parameters->limits),
+            'runId'           => $parameters->runId?->value,
+            'limits'          => StoredMembers::limits($parameters->limits),
+            'callsSitesAgain' => $parameters->callsSitesAgain,
         ];
     }
 
@@ -67,8 +70,13 @@ final readonly class RollBackParametersCodec implements ParametersCodec
             $siteFilter,
             null === ($stored['runId'] ?? null)
                 ? null
-                : new RunId(JobParameterMembers::integer($stored['runId'])),
-            JobParameterMembers::limitsOf($stored['limits'] ?? null),
+                : new RunId(StoredMembers::integer($stored['runId'])),
+            StoredMembers::limitsOf($stored['limits'] ?? null),
+            // a job kept by version 1.0.0-rc.2 of the core has no such member:
+            // its site is called until the rollback is complete
+            callsSitesAgain: StoredMembers::boolean(
+                $stored['callsSitesAgain'] ?? true,
+            ),
         );
     }
 }

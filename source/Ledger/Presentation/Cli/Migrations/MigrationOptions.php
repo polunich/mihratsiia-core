@@ -22,8 +22,6 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Migrations;
 
-use InvalidArgumentException;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Console;
 use Polunich\Mihratsiia\Core\Site\Presentation\Cli\Options;
 use Polunich\Mihratsiia\Core\Site\Presentation\Cli\SiteFilterOption;
@@ -74,32 +72,5 @@ final readonly class MigrationOptions
         }
 
         return true;
-    }
-
-    /**
-     * @return list<ExtensionId>|null the extensions `--extension` names,
-     *                                null for every extension
-     */
-    public function extensionIds(): ?array
-    {
-        $ids = $this->options->text('extension');
-
-        if (null === $ids) {
-            return null;
-        }
-
-        try {
-            return array_map(
-                static fn(string $id): ExtensionId => new ExtensionId($id),
-                array_values(
-                    array_filter(
-                        array_map(trim(...), explode(',', $ids)),
-                        static fn(string $id): bool => '' !== $id,
-                    ),
-                ),
-            );
-        } catch (InvalidArgumentException $exception) {
-            $this->console->fail($exception->getMessage());
-        }
     }
 }

@@ -12,10 +12,24 @@ the columns of the tables are not promised: a version may change them, as the pa
 
 ### `mihratsiia_migration_ledger`
 
-the ledger: for each migration on the installation, on each network or on each site, its state, the checksum of its file, the run that last changed it, when it ran and for how long, the error that last failed it, and the cursor of a migration in steps between its steps
+the ledger: for each migration on the installation, on each network or on each site, its state, the checksum of its file, the run of its last attempt, when that ran and for how long, the run that applied it, the error that last failed it, and the cursor of a migration in steps between its steps
 
 - personal data: none of its own: the error and the cursor are what the code of the migration wrote
-- how long it is kept: an entry is removed as its migration is rolled back, as its site is deleted, as a repair finds its site or its network gone, and as its extension is forgotten (`wp mihratsiia migration forget`)
+- how long it is kept: an entry is removed as its site is deleted, as a repair finds its site or its network gone, and as its extension is forgotten (`wp mihratsiia migration forget`)
+
+### `mihratsiia_migration_skips`
+
+the skips: each migration whose condition did not hold on the installation, on a network or on a site as a migrate run last asked it there, by which a process that does not run the code of the extension knows of it
+
+- personal data: none
+- how long it is kept: a skip is removed as its migration begins or fails, as its site is deleted, as a repair finds its site or its network gone, and as its extension is forgotten (`wp mihratsiia migration forget`)
+
+### `mihratsiia_migration_dependencies`
+
+the migrations of other extensions that each migration of the ledger needs, as its last migrate run read them, by which a rollback refuses to undo a needed one where its process does not run the code of the extension
+
+- personal data: none
+- how long it is kept: a row is removed with the entry of the ledger it belongs to, as its migration is rolled back, and as a migrate run finds that the migration no longer needs the other one
 
 ### `mihratsiia_migration_owners`
 
@@ -26,7 +40,7 @@ the plugin, must-use plugin or theme each extension belongs to, and where its co
 
 ### `mihratsiia_migration_runs`
 
-the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach
+the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core itself, as a site is created or checks itself), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach
 
 - personal data: the user id of whoever started the run, and the UUID of the application password that authenticated the request
 - how long it is kept: a run is removed with its job, which an operator deletes by hand; a job stays while a row of the ledger names a run of it, while a rollback of a job that stays undid a run of it, and while a run of it is the latest of the installation, whose id the next run follows
@@ -47,17 +61,17 @@ for each site, what its last check found: how many migrations are outstanding, f
 
 ### `mihratsiia_migration_registrations`
 
-for each site and extension, what the code of the site registered at its last check: the plugin, must-use plugin or theme the extension belongs to and how it is activated, its directories of migrations, the extensions it runs after, the baseline it declares while none of its migrations has an entry, and a fingerprint of what the check read of it
+for each site and extension, what the code of the site registered at its last check: the plugin, must-use plugin or theme the extension belongs to and how it is activated, its directories of migrations, what it declares of its migrations (those removed, with the version that removed each, those that need others or that others wait for, the manual ones, and whether the site applies them by itself), the extensions it runs after, the baseline it declares while none of its migrations has an entry, and a fingerprint of what the check read of it
 
 - personal data: none of its own: the failure of a baseline is what the code of the extension threw
 - how long it is kept: a check replaces the rows of its site; they are removed as the site is deleted
 
 ### `mihratsiia_jobs`
 
-the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core as a site is created), who started it, its state, why it stopped, and when it started and finished
+the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core itself, as a site is created or checks itself), who started it, its state, why it stopped, and when it started and finished
 
 - personal data: the user id of whoever started the job, and the UUID of the application password that authenticated the request
-- how long it is kept: a job is removed with its sites, its runs and their outcomes as an operator deletes it through the REST API, with `wp mihratsiia job delete` or from the code of a plugin or a theme; no job is removed by itself
+- how long it is kept: a job is removed with its sites, its runs and their outcomes, and the outcomes and the refusals of its seeds, as an operator deletes it through the REST API, with `wp mihratsiia job delete` or from the code of a plugin or a theme; no job is removed by itself
 
 ### `mihratsiia_job_sites`
 
@@ -65,6 +79,20 @@ each site of a job: its state, what it ended in, how many calls it took, when it
 
 - personal data: none
 - how long it is kept: a row is removed with its job
+
+### `mihratsiia_seed_outcomes`
+
+what each seed did on the installation, on a network or on a site in a job: its state, when it started and finished, the error that failed it, the lines it logged, and the cursor of a seed in steps between its steps
+
+- personal data: none of its own: the error, the lines and the cursor are what the code of the seed wrote
+- how long it is kept: an outcome is removed with its job
+
+### `mihratsiia_seed_refusals`
+
+each plugin and theme whose seeds a job did not run on a site: why, and on which kinds of target
+
+- personal data: none
+- how long it is kept: the refusals of a site are replaced each time the job calls the site, and removed with the job
 
 ### `mihratsiia_loopback_keys`
 
@@ -80,15 +108,15 @@ the version of the tables of each module of the core, and the lowest version of 
 - personal data: none
 - how long it is kept: a row is kept as long as the tables of its module
 
-## what migrations write
+## what migrations and seeds write
 
-some columns hold what the code of a migration writes, which the core does not read: the cursor a migration in steps returns, in its entry of the ledger until it is applied; the error a migration throws, with its message, its file and its line, or the query of it that failed, with the error the database gave, in its entry of the ledger until its next attempt and in the outcome of its run; and the lines it logs (`Context::log()`), in the outcome of its run.
+some columns hold what the code of a migration writes, which the core does not read: the cursor a migration in steps returns, in its entry of the ledger until it is applied; the error a migration throws, with its message, its file and its line, or the query of it that failed, with the error the database gave, in its entry of the ledger until its next attempt and in the outcome of its run; and the lines it logs (`Context::log()`), in the outcome of its run. the outcome of a seed holds the same three, the cursor until the seed has ended.
 
-no user owns that text, so a personal data export does not list it and an erasure does not remove it: it is kept as long as the entry or the run. a migration that handles personal data keeps it out of its cursor, its errors and its lines; a query that failed is kept as it was sent, with the values it writes.
+no user owns that text, so a personal data export does not list it and an erasure does not remove it: it goes with its entry or its run, and that of a seed with its job. a migration or a seed that handles personal data keeps it out of its cursor, its errors and its lines; a query that failed is kept as it was sent, with the values it writes.
 
 ## the error log
 
-the core writes to the error log of PHP the failure behind an answer of the REST API with a status of 500 or above, and what fails where no caller is told: removing the rows of a deleted site, anonymizing the jobs or the runs of a deleted user, the migrate run of a new site, the automatic check of a site, marking a check stale as the plugins or the theme change, a call between the sites, a check of Site Health, releasing a lock and undoing a failed write; and, as a plugin that bundles the core is deleted, that `MIHRATSIIA_ALLOW_UNINSTALL` is defined as anything but `true`.
+the core writes to the error log of PHP the failure behind an answer of the REST API with a status of 500 or above, and what fails where no caller is told: removing the rows of a deleted site, anonymizing the jobs or the runs of a deleted user, the migrate run of a new site, the automatic check and the automatic migrate run of a site, marking a check stale as the plugins or the theme change, a call between the sites, a check of Site Health, releasing a lock and undoing a failed write; and, as a plugin that bundles the core is deleted, that `MIHRATSIIA_ALLOW_UNINSTALL` is defined as anything but `true`.
 
 a line names by its id the site or the user it is about, where it is about one, and holds the exception of a failure: its class, its message, its file and line, and the stack of calls. where the setting of PHP `zend.exception_ignore_args` is off, as in the development settings of PHP and where no `php.ini` sets it, the stack holds the arguments of each call, which may be personal data.
 
@@ -96,4 +124,4 @@ the core neither rotates nor removes the log. where it goes is the setting of PH
 
 ## nothing else
 
-the core keeps no option, transient, metadata, entry of the object cache, file or cookie of its own: what it stores is in its tables and in the error log, but for one event among those WordPress keeps for WP-Cron on each site, `mihratsiia_migration_check_site`, by which the site checks itself once an hour. the event is single, and the core schedules the next as it fires: once no plugin or theme of the site bundles the core, WordPress removes the last one as it fires. the filter `mihratsiia_migration_checks_site_automatically` returning false keeps it from being scheduled.
+the core keeps no option, transient, metadata, entry of the object cache, file or cookie of its own: what it stores is in its tables and in the error log, but for one event among those WordPress keeps for WP-Cron on each site, `mihratsiia_migration_check_site`, by which the site checks itself once an hour and applies the migrations of the extensions that ask for it (`Extension::withAutomaticMigration()`). the event is single, and the core schedules the next as it fires: once no plugin or theme of the site bundles the core, WordPress removes the last one as it fires. the filter `mihratsiia_migration_checks_site_automatically` returning false keeps it from being scheduled.

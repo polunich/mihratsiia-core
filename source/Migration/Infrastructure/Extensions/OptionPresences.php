@@ -288,7 +288,7 @@ final class OptionPresences implements Presences
         }
 
         $plugins = get_network_option(
-            $this->networks->ownId()->value,
+            $this->networks->servedId()->value,
             self::NETWORK_PLUGINS_OPTION,
             [],
         );

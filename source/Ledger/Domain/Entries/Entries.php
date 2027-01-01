@@ -22,12 +22,15 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Domain\Entries;
 
+use IteratorAggregate;
+use LogicException;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\Checksum;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
+use Polunich\Mihratsiia\Core\Shared\Domain\JobId;
 
 /**
  * the ledger: one row per migration and target, of every network
@@ -56,14 +59,40 @@ interface Entries
     public function at(Target $target, array $extensionIds): array;
 
     /**
-     * the rows a migrate run applied that are applied still or that a rollback
-     * cut off left rolling back, on every target
+     * the rows of the migrations a migrate run applied that no rollback
+     * undid whole (`Entry::$applyingRunId`), on every target
      *
      * @return list<Entry>
      *
      * @throws DatabaseException
      */
     public function appliedBy(RunId $runId): array;
+
+    /**
+     * the row of the migration that relies on what it needs
+     * (`Entry::reliesOnOthers()`), on the target or on one below it:
+     * the one begun last, but none that the run, or a run of the job, applied
+     * (`Entry::$applyingRunId`); null where there is none
+     *
+     * @param RunId|JobId|null $except null to leave none out
+     *
+     * @throws DatabaseException
+     */
+    public function lastRelying(
+        MigrationId $migrationId,
+        Target $target,
+        RunId|JobId|null $except,
+    ): ?Entry;
+
+    /**
+     * the same row, the one begun first and whichever run it is of
+     *
+     * @throws DatabaseException
+     */
+    public function firstRelying(
+        MigrationId $migrationId,
+        Target $target,
+    ): ?Entry;
 
     /**
      * a row of each checksum the rows of the extensions froze
@@ -88,6 +117,14 @@ interface Entries
      * @throws DatabaseException
      */
     public function frozenAlike(Entry $entry): ?Entry;
+
+    /**
+     * whether a row of the migration on any target, of any network,
+     * tells that the code ships it no more: one marked deleted or replaced
+     *
+     * @throws DatabaseException
+     */
+    public function isRemoved(MigrationId $migrationId): bool;
 
     /**
      * @throws DatabaseException
@@ -121,13 +158,13 @@ interface Entries
 
     /**
      * the networks and the sites the rows of the network name
-     * (`Scope::Network`), the networks first, each in id order
+     * (`Scope::Network`) that are gone, the networks first, each in id order
      *
      * @return list<Target>
      *
      * @throws DatabaseException
      */
-    public function targets(): array;
+    public function goneTargets(): array;
 
     /**
      * the highest run a row of any network names, null while none does
@@ -144,47 +181,55 @@ interface Entries
     public function save(Entry $entry): void;
 
     /**
-     * keeps every entry as it holds it, in place of the rows of their ids,
-     * all of them or none
+     * adds the row of every entry, all of them or none. none of the rows
+     * is there yet: an entry whose row is, and two entries of one id,
+     * fail the whole. the entries are walked once each time the writes
+     * are tried (`UnitOfWork`), so they come as an array, or as an aggregate
+     * that reads them anew for each walk and never holds them together
      *
-     * @param list<Entry> $entries
+     * @param list<Entry>|IteratorAggregate<mixed, Entry> $entries
      *
-     * @throws DatabaseException
+     * @throws LogicException when an entry holds a cursor,
+     *                        which `save()` keeps
+     * @throws DatabaseException when a row is there already,
+     *                           or the writes cannot be kept
      */
-    public function saveAll(array $entries): void;
+    public function addAll(array|IteratorAggregate $entries): void;
 
     /**
      * rewrites the checksum of every row of the migration that froze one,
      * on the installation, on the network and on its sites
      *
+     * @return int how many targets it changed,
+     *             those that had the checksum already left out
+     *
      * @throws DatabaseException
      */
-    public function realign(MigrationId $migrationId, Checksum $checksum): void;
+    public function realign(MigrationId $migrationId, Checksum $checksum): int;
 
     /**
      * marks every row of the migration that froze a checksum deleted,
      * on the installation, on the network and on its sites
      *
+     * @return int how many targets it changed
+     *
      * @throws DatabaseException
      */
-    public function markDeleted(MigrationId $migrationId): void;
-
-    /**
-     * @throws DatabaseException
-     */
-    public function remove(EntryId $id): void;
+    public function markDeleted(MigrationId $migrationId): int;
 
     /**
      * drops every row of the migration, in any state
      *
      * @param non-empty-list<Scope> $scopes
      *
+     * @return int how many targets had one
+     *
      * @throws DatabaseException
      */
     public function removeMigration(
         MigrationId $migrationId,
         array $scopes,
-    ): void;
+    ): int;
 
     /**
      * drops every row of the target

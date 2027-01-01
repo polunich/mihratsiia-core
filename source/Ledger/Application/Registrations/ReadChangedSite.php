@@ -60,7 +60,7 @@ final readonly class ReadChangedSite
         } catch (InvalidExtensionException|ListenerFailedException) {
             // a check is kept only where the code registered to its end,
             // so what it kept is not what the code registers any more
-            return $this->sites->ownId();
+            return $this->sites->servedId();
         }
 
         if (null === $loaded) {

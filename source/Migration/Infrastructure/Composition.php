@@ -22,6 +22,10 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Migration\Infrastructure;
 
+use Polunich\Mihratsiia\Core\Migration\Application\Calls\CallAtTarget;
+use Polunich\Mihratsiia\Core\Migration\Application\Calls\TakeSteps;
+use Polunich\Mihratsiia\Core\Migration\Application\CreateMigrationFile;
+use Polunich\Mihratsiia\Core\Migration\Domain\Baselines\HistoryTables;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Discovery;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InstalledCode;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\LoadedCode;
@@ -30,7 +34,9 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\Resolver;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\Files;
 use Polunich\Mihratsiia\Core\Migration\Domain\Queries\QueryGuard;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\Baselines\WpdbHistoryTables;
 use Polunich\Mihratsiia\Core\Migration\Infrastructure\Extensions\ActionDiscovery;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\Extensions\FilterAutomaticMigrationPolicy;
 use Polunich\Mihratsiia\Core\Migration\Infrastructure\Extensions\OptionPresences;
 use Polunich\Mihratsiia\Core\Migration\Infrastructure\Extensions\WordPressInstalledCode;
 use Polunich\Mihratsiia\Core\Migration\Infrastructure\Extensions\WordPressLoadedCode;
@@ -38,7 +44,10 @@ use Polunich\Mihratsiia\Core\Migration\Infrastructure\Queries\WpdbQueryGuard;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
+use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\CoreTables;
+use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Queries\SiteTables;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Installation\SiteOptions;
+use Polunich\Mihratsiia\Core\Vendor\Psr\Clock\ClockInterface;
 use wpdb;
 
 /**
@@ -48,7 +57,13 @@ use wpdb;
  */
 final readonly class Composition
 {
+    public CallAtTarget $callAtTarget;
+
+    public CreateMigrationFile $createMigrationFile;
+
     public Files $files;
+
+    public HistoryTables $historyTables;
 
     public InstalledCode $installedCode;
 
@@ -62,10 +77,13 @@ final readonly class Composition
 
     public Resolver $resolver;
 
+    public TakeSteps $takeSteps;
+
     /**
      * @param wpdb $database the one the migrations write through
      * @param Connection $connection the one of the process,
      *                               over the same database
+     * @param CoreTables $coreTables the tables of wordpress in that database
      * @param Networks $networks those of the installation,
      *                           as the process sees them
      * @param Sites $sites those of the installation,
@@ -80,23 +98,42 @@ final readonly class Composition
     public function __construct(
         wpdb $database,
         Connection $connection,
+        CoreTables $coreTables,
         Networks $networks,
         Sites $sites,
+        ClockInterface $clock,
         ?Discovery $discovery = null,
         LoadedCode $loadedCode = new WordPressLoadedCode(),
     ) {
+        $siteTables = new SiteTables($connection);
+
         $this->files         = new LocalFiles();
         $this->installedCode = new WordPressInstalledCode();
         $this->loadedCode    = $loadedCode;
         $this->presences     = new OptionPresences(
-            new SiteOptions($connection),
+            new SiteOptions($connection, $siteTables),
             $networks,
         );
-        $this->queryGuard = new WpdbQueryGuard($database);
-        $this->registry   = new Registry(
-            $discovery ?? new ActionDiscovery($sites),
+        $this->historyTables = new WpdbHistoryTables(
+            $connection,
+            $siteTables,
+            $coreTables,
+            $networks,
+            $sites,
         );
-        $this->resolver = new Resolver($this->registry);
+        $this->queryGuard   = new WpdbQueryGuard($database);
+        $this->callAtTarget = new CallAtTarget($this->queryGuard, $sites);
+        $this->takeSteps    = new TakeSteps($this->callAtTarget);
+        $this->registry     = new Registry(
+            $discovery ?? new ActionDiscovery($sites),
+            new FilterAutomaticMigrationPolicy($sites),
+        );
+        $this->resolver            = new Resolver($this->registry);
+        $this->createMigrationFile = new CreateMigrationFile(
+            $this->registry,
+            $this->files,
+            $clock,
+        );
     }
 
     /**

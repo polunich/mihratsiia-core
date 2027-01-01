@@ -2,7 +2,7 @@
 
 action
 
-a migration undone on its target, its row removed
+a migration undone on its target, its row recorded rolled back
 
 ## parameters
 

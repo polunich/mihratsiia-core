@@ -29,10 +29,10 @@ use RuntimeException;
 use Throwable;
 
 /**
- * a query a migration sent failed,
- * and no later query of that call into it that may change data ran:
- * the migration failed, whatever it answered.
- * what the call threw after the failure follows from it,
+ * a query that a call into the code of an extension sent failed,
+ * and no later query of the call that may change data ran:
+ * the call failed, whatever it answered.
+ * what it threw after the failure follows from it,
  * and is the previous of this one
  *
  * @api
@@ -52,7 +52,7 @@ final class QueryFailedException extends RuntimeException
     ): self {
         return new self(
             sprintf(
-                'a query of the migration failed, and no later query of its call that may change data ran; run a query that may fail under $wpdb->suppress_errors(). the error: %s. the query: %s',
+                'a query failed, and no later query of the same call that may change data ran; run a query that may fail under $wpdb->suppress_errors(). the error: %s. the query: %s',
                 $error,
                 $query,
             ),
@@ -69,7 +69,7 @@ final class QueryFailedException extends RuntimeException
     public static function emptied(?Throwable $previous = null): self
     {
         return new self(
-            'a query of the migration was empty, so it did not run, and no later query of its call that may change data ran: $wpdb->prepare() refused the query, or a "query" filter dropped it',
+            'a query was empty, so it did not run, and no later query of the same call that may change data ran: $wpdb->prepare() refused the query, or a "query" filter dropped it',
             0,
             $previous,
         );

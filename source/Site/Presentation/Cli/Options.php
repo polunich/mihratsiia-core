@@ -83,9 +83,11 @@ final readonly class Options
      * the sites of a job: every site that is not blocked with `--all-sites`,
      * null, this process's own otherwise
      */
-    public function sites(SiteId $ownSiteId): ?Filter
+    public function sites(SiteId $servedSiteId): ?Filter
     {
-        return $this->coversAllSites() ? null : SiteFields::withId($ownSiteId);
+        return $this->coversAllSites()
+            ? null
+            : SiteFields::withId($servedSiteId);
     }
 
     /**

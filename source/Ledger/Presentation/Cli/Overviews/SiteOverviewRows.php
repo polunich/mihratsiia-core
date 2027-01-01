@@ -45,8 +45,8 @@ final readonly class SiteOverviewRows extends Rows
         'invalid_count' => 'the applied migrations of the installation,'
             . ' of the network and of the site a migrate run refuses'
             . ' their extension over',
-        'refusal_count' => 'the extensions a migrate run of the site'
-            . ' would refuse, which hold back a migration'
+        'refusal_count' => 'the extensions and migrations a migrate run'
+            . ' of the site would refuse, which hold back a migration'
             . ' of the installation, of the network or of the site',
     ];
 

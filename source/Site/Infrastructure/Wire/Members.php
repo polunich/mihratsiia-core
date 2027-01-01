@@ -387,15 +387,30 @@ final class Members
      *
      * @throws UnexpectedValueException
      */
+    public static function moment(
+        array $fields,
+        string $name,
+    ): DateTimeImmutable {
+        return DateTimeImmutable::createFromTimestamp(
+            self::integer($fields, $name),
+        );
+    }
+
+    /**
+     * a moment travels as its seconds since the epoch,
+     * which only the core reads
+     *
+     * @param array<string, mixed> $fields
+     *
+     * @throws UnexpectedValueException
+     */
     public static function nullableMoment(
         array $fields,
         string $name,
     ): ?DateTimeImmutable {
-        $seconds = self::nullableInteger($fields, $name);
-
-        return null === $seconds
+        return null === ($fields[$name] ?? null)
             ? null
-            : DateTimeImmutable::createFromTimestamp($seconds);
+            : self::moment($fields, $name);
     }
 
     /**

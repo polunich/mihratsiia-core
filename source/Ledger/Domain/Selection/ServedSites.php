@@ -24,7 +24,6 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Selection;
 
 use Polunich\Mihratsiia\Core\Migration\Domain\Area;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
-use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
@@ -71,16 +70,16 @@ final readonly class ServedSites
         ?SiteId $newSiteId = null,
     ): self {
         if (null === $selection->sites) {
-            return new self([$sites->ownId()], []);
+            return new self([$sites->servedId()], []);
         }
 
         $siteIds  = [];
         $refusals = [];
 
         foreach ($selection->sites as $siteId) {
-            if (! $networks->isOwnOf($siteId)) {
-                $refusals[] = new Refusal(
-                    Target::site($siteId)->label(),
+            if (! $networks->servesNetworkOf($siteId)) {
+                $refusals[] = Refusal::ofSite(
+                    $siteId,
                     new Reason(
                         UnreachedException::SITE_NOT_FOUND,
                         ['site' => $siteId->value],
@@ -94,8 +93,8 @@ final readonly class ServedSites
                 ! self::serves($sites, $siteId)
                 && true !== $newSiteId?->equals($siteId)
             ) {
-                $refusals[] = new Refusal(
-                    Target::site($siteId)->label(),
+                $refusals[] = Refusal::ofSite(
+                    $siteId,
                     new Reason(self::OTHER_SITE),
                     [TargetKind::Site],
                 );
@@ -114,6 +113,6 @@ final readonly class ServedSites
      */
     public static function serves(Sites $sites, SiteId $siteId): bool
     {
-        return $sites->ownId()->equals($siteId);
+        return $sites->servedId()->equals($siteId);
     }
 }

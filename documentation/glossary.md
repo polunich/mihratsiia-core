@@ -7,15 +7,25 @@ what the code of a plugin or a theme changes in the data, and what is known of e
 - **migration**: a change of the database that a file describes and that is applied to a target, as `2026_01_31_000001_create_orders`.
 - **versioned migration**: a migration that is applied to a target once, in the order of the names.
 - **repeatable migration**: a migration whose name starts with `R__` and that is applied again whenever its file changes, as one that defines a view.
-- **batched migration**: a migration applied in steps, which a time limit may stop between two of them and a later run resumes.
-- **extension**: the migrations that one plugin or theme registers under one id.
+- **reversible migration**: a migration that a rollback can undo, whole by its `down()` or in steps by its `stepDown()`.
+- **batched migration**: a migration applied or undone in steps, which a time limit may stop between two of them and a later run resumes.
+- **automatic migration**: the work of a site that applies the migrations of an extension with no operator asking for it, where the code of the extension switched it on.
+- **manual migration**: a migration that a run which starts by itself passes over and leaves to an operator, as one that takes long.
+- **removed migration**: a migration that its extension no longer ships and declares removed, with the version that removed it.
+- **dependency**: a migration that another one needs applied before it, mostly one of another extension, as the code of either extension declares.
+- **dependent**: a migration that waits for another one, seen from the one it needs.
+- **extension**: the migrations and the seeds that one plugin or theme registers under one id.
 - **owner**: the plugin, must-use plugin or theme that an extension belongs to, by where WordPress keeps it.
-- **target**: what one application of a migration changes: the installation as a whole, one network, or one site.
+- **target**: what one application of a migration changes, or one run of a seed fills: the installation as a whole, one network, or one site.
+- **target kind**: what a migration is applied once for, or a seed run for: the installation, each network or each site, as the directory of its file tells.
 - **state**: where a migration stands on a target, as `pending`, `applied` or `failed`.
 - **checksum**: the digest of the contents of a migration file, by which an edit of an applied migration is found.
 - **baseline**: the migrations that an extension applied with a runner of its own before, recorded as applied without running.
+- **history table**: the table in which another runner kept the migrations it applied, which the core reads as a baseline.
 - **ledger**: the record of where each migration stands on each target it reached.
-- **refusal**: an extension or a migration that a run would not touch, with the reason.
+- **skip**: a migration whose condition does not hold on its target, which a migrate run passes over and asks again the next time.
+- **planned migration**: a migration that a migrate run would apply, numbered in the order of the run.
+- **refusal**: an extension or a migration that a run would not touch, or an extension whose seeds would not be run or a job did not run, with the reason.
 - **reason**: why something was refused, not reached or stopped: a code and the values that its words take.
 
 ## runs
@@ -24,7 +34,8 @@ what changes the ledger, and what each change came to.
 
 - **run**: one execution of one kind on one site that changes the ledger, recorded in the history.
 - **migrate**: the kind of run that applies the migrations which are outstanding.
-- **rollback**: the kind of run that undoes the migrations one migrate run applied, the last first.
+- **rollback**: the kind of run that undoes the migrations one migrate run applied, the last first. a job is rolled back by a rollback of each of its migrate runs, on the sites and then above them.
+- **rollback plan**: what a rollback would undo, in its order, and why it would refuse, read before it runs.
 - **repair**: the kind of run that accepts the edit of an applied migration, marks one deleted whose file is gone and forgets the sites and networks that no longer exist.
 - **hand-over**: the kind of run that records the owner of an extension id or gives the id to another owner.
 - **forget**: the kind of run that drops what the ledger keeps of an extension id.
@@ -41,8 +52,16 @@ the work asked of one site or of many, and how it goes on.
 - **migration counts**: how many migrations the runs of a job changed, failed and refused, on one site or over all of them.
 - **step**: the part of a job that one call performs: the work of one site.
 - **entry point**: where work was asked from, as a signed-in session of a browser, WP-CLI or the code of a plugin.
-- **trigger**: what made the core start a job by itself, as a new site.
-- **lock**: what one process holds while it changes the ledger, so that no other changes it at the same time.
+- **trigger**: what made the core start a job by itself: a new site, or the check a site makes by itself.
+- **lock**: what one process holds while it changes the ledger or runs seeds, so that no other does either at the same time.
+
+## seeds
+
+data for development, a demonstration or tests, and what came of writing it.
+
+- **seed**: a file that fills the tables of a target with data for development, a demonstration or tests, and that runs only where it is asked for.
+- **batched seed**: a seed run in steps, which a time limit may stop between two of them and a later call of the job resumes.
+- **seed outcome**: what one seed came to on one target in a job.
 
 ## sites and checks
 

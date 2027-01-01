@@ -33,15 +33,26 @@ use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Errors\NotFoundMapper;
 use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Errors\ParametersTooLargeMapper;
 use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Errors\PerformedElsewhereMapper;
 use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Parameters\JobParameterShapes;
-use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\PlanNetworkMigrateRun;
-use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PlanNetworkRepair;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Declaration as LedgerDeclaration;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareNetworkMigrateRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareNetworkRepair;
+use Polunich\Mihratsiia\Core\Ledger\Application\Repair\PrepareRepair;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\JobContribution;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Migrations\MigrationTypes;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Overviews\NetworkRoutes;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Overviews\OverviewTypes;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\RollBack\JobRollbackRefusedMapper;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\RollBack\RollbackTypes;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Runs\JobCountsTypes;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Runs\RunTypes;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\SiteContribution;
 use Polunich\Mihratsiia\Core\Migration\Presentation\RestApi\InvalidExtensionMapper;
+use Polunich\Mihratsiia\Core\Seed\Presentation\RestApi\Declaration as SeedDeclaration;
 use Polunich\Mihratsiia\Core\Shared\Application\CurrentUser;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Fields;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\NumberedRecord;
 use Polunich\Mihratsiia\Core\Shared\Presentation\RestApi\LockHeldMapper;
-use Polunich\Mihratsiia\Core\Shared\Presentation\RestApi\NumberIdCodec;
+use Polunich\Mihratsiia\Core\Shared\Presentation\RestApi\NumberedRecords;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Wordings;
 use Polunich\Mihratsiia\Core\Site\Presentation\RestApi\Declaration as SiteDeclaration;
 use Polunich\Mihratsiia\Core\Site\Presentation\RestApi\UnreachedMapper;
@@ -68,9 +79,8 @@ use Polunich\Mihratsiia\Core\Vendor\Psr\Log\LoggerInterface;
  * reached by a loopback request.
  *
  * what belongs to a site, a job or a run is read below it,
- * through a relationship of the type (JSON:API, related resource links):
- * the types `migrations`, `migrationRefusals`, `migrationSiteOverviews`,
- * `jobSites` and `migrationOutcomes` have no collection of their own.
+ * through a relationship of the type (JSON:API, related resource links),
+ * and its type has no collection of its own.
  * a key of a record to another type is a to-one relationship,
  * as JSON:API asks of one, linked from the record without a load
  * and with no route of its own; no relationship opens a filter,
@@ -112,8 +122,10 @@ final class Declaration
             new OperatorPermission($currentUser),
         );
         $shapes = self::jobParameterShapes(
-            $useCases->planNetworkMigrateRun,
-            $useCases->planNetworkRepair,
+            $useCases->prepareMigrateRun,
+            $useCases->prepareNetworkMigrateRun,
+            $useCases->prepareRepair,
+            $useCases->prepareNetworkRepair,
         );
 
         $restApi = JsonApi::api(
@@ -124,26 +136,27 @@ final class Declaration
 
         $restApi->namingPolicy(NamingPolicy::CamelCase)
             ->resource(
-                LedgerDeclaration::migrations(
-                    LedgerDeclaration::migrationReader($useCases->gatherStatus),
-                ),
+                MigrationTypes::migrations($useCases->gatherStatus),
             )
-            ->resource(LedgerDeclaration::refusals($useCases->gatherStatus))
+            ->resource(MigrationTypes::refusals($useCases->gatherStatus))
+            ->resource(
+                MigrationTypes::plannedMigrations($useCases->gatherStatus),
+            )
             ->resource(
                 SiteDeclaration::sites(
                     $permission,
                     $useCases->siteDirectory,
                     $fields,
-                    LedgerDeclaration::siteRelationships(),
-                    LedgerDeclaration::siteRelatedLoaders(
+                    SiteContribution::relationships(),
+                    SiteContribution::relatedLoaders(
                         $useCases->readStatusSummaries,
                         $useCases->readSiteOverview,
                     ),
                 ),
             )
-            ->resource(LedgerDeclaration::statusSummaries())
-            ->resource(LedgerDeclaration::siteOverviews())
-            ->resource(LedgerDeclaration::networkOverviews())
+            ->resource(OverviewTypes::statusSummaries())
+            ->resource(OverviewTypes::siteOverviews())
+            ->resource(OverviewTypes::networkOverviews())
             ->resource(JobDeclaration::jobs(
                 $permission,
                 $useCases->startJob,
@@ -153,36 +166,76 @@ final class Declaration
                 $useCases->readJobs,
                 $fields,
                 $shapes,
-                LedgerDeclaration::jobRelationships(),
-                LedgerDeclaration::jobRelatedLoaders($useCases->runReader),
+                [
+                    ...JobContribution::relationships(),
+                    ...SeedDeclaration::jobRelationships(),
+                ],
+                JobContribution::relatedLoaders($useCases->runReader),
                 $wordings,
-                LedgerDeclaration::jobErrorResponses(),
-                LedgerDeclaration::jobDeletionRefusals(),
+                JobContribution::errorResponses(),
+                JobContribution::deletionRefusals(),
             ))
             ->resource(
                 JobDeclaration::jobSites(
                     $permission,
                     $useCases->readJobs,
-                    LedgerDeclaration::jobSiteRelationships(),
-                    LedgerDeclaration::jobSiteRelatedLoaders(
+                    [
+                        ...JobContribution::siteRelationships(),
+                        ...SeedDeclaration::jobSiteRelationships(),
+                    ],
+                    JobContribution::siteRelatedLoaders(
                         $useCases->runReader,
                     ),
                     $wordings,
                 ),
             )
-            ->resource(LedgerDeclaration::jobCounts())
-            ->resource(LedgerDeclaration::jobSiteCounts())
+            ->resource(JobCountsTypes::jobCounts())
+            ->resource(JobCountsTypes::jobSiteCounts())
             ->resource(
-                LedgerDeclaration::runs(
+                RunTypes::runs(
                     $permission,
                     $useCases->runReader,
                     [
-                        ...LedgerDeclaration::siteRunScopes(),
-                        ...LedgerDeclaration::jobRunScopes(),
+                        ...SiteContribution::runScopes(),
+                        ...JobContribution::runScopes(),
                     ],
                 ),
             )
-            ->resource(LedgerDeclaration::outcomes($useCases->runReader))
+            ->resource(RunTypes::outcomes($useCases->runReader))
+            ->resource(
+                RollbackTypes::rollbackMigrations(
+                    $useCases->readRollbackPlan,
+                    $useCases->readJobRollbackPlan,
+                ),
+            )
+            ->resource(
+                RollbackTypes::rollbackRefusals(
+                    $useCases->readRollbackPlan,
+                    $useCases->readJobRollbackPlan,
+                ),
+            )
+            ->resource(
+                SeedDeclaration::seeds($permission, $useCases->readSeeds),
+            )
+            ->resource(
+                SeedDeclaration::refusals(
+                    $permission,
+                    $useCases->readSeeds,
+                    $wordings,
+                ),
+            )
+            ->resource(
+                SeedDeclaration::outcomes(
+                    $useCases->readSeedOutcomes,
+                    $wordings,
+                ),
+            )
+            ->resource(
+                SeedDeclaration::jobRefusals(
+                    $useCases->readSeedRefusals,
+                    $wordings,
+                ),
+            )
             ->resource(self::coreCopies($permission, $useCases->readCopies))
             ->exceptionMapper(new UnreachedMapper())
             ->exceptionMapper(new InvalidExtensionMapper($wordings))
@@ -190,11 +243,12 @@ final class Declaration
             ->exceptionMapper(new PerformedElsewhereMapper())
             ->exceptionMapper(new ParametersTooLargeMapper())
             ->exceptionMapper(new DeletionRefusedMapper($wordings))
+            ->exceptionMapper(new JobRollbackRefusedMapper($wordings))
             ->exceptionMapper(new LockHeldMapper($wordings))
             ->contentLanguage(new WordPressContentLanguage())
             ->logger($logger);
 
-        LedgerDeclaration::networkOverview(
+        NetworkRoutes::add(
             $restApi,
             $permission,
             $useCases->readNetworkOverview,
@@ -207,14 +261,14 @@ final class Declaration
             $useCases->requestLimits,
             $shapes,
             $wordings,
-            LedgerDeclaration::jobErrorResponses(),
+            JobContribution::errorResponses(),
         );
         JobDeclaration::batchDelete(
             $restApi,
             $permission,
             $useCases->deleteJobs,
             $useCases->requestLimits,
-            LedgerDeclaration::jobDeletionRefusals(),
+            JobContribution::deletionRefusals(),
         );
 
         return $restApi;
@@ -232,13 +286,8 @@ final class Declaration
         Implementation $permission,
         Closure $readCopies,
     ): ResourceType {
-        return ResourceType::make('coreCopies')
+        return NumberedRecords::type('coreCopies')
             ->idParameter('coreCopyId')
-            ->id(
-                new NumberIdCodec(),
-                static fn(NumberedRecord $copy): string
-                    => (string) $copy->number,
-            )
             ->only(OperationKind::FetchCollection)
             ->permission(OperationKind::FetchCollection, $permission)
             ->reader(
@@ -368,20 +417,27 @@ final class Declaration
      * so it is checked against the kinds of job a composition holds
      * where both are at hand (`JobParameterShapes::verify()`)
      *
-     * @param Closure(): PlanNetworkMigrateRun $planNetworkMigrateRun
-     * @param Closure(): PlanNetworkRepair $planNetworkRepair
+     * @param Closure(): PrepareMigrateRun $prepareMigrateRun
+     * @param Closure(): PrepareNetworkMigrateRun $prepareNetworkMigrateRun
+     * @param Closure(): PrepareRepair $prepareRepair
+     * @param Closure(): PrepareNetworkRepair $prepareNetworkRepair
      */
     public static function jobParameterShapes(
-        Closure $planNetworkMigrateRun,
-        Closure $planNetworkRepair,
+        Closure $prepareMigrateRun,
+        Closure $prepareNetworkMigrateRun,
+        Closure $prepareRepair,
+        Closure $prepareNetworkRepair,
     ): JobParameterShapes {
         $shapes = new JobParameterShapes();
 
-        LedgerDeclaration::addJobParameterShapes(
+        JobContribution::addParameterShapes(
             $shapes,
-            $planNetworkMigrateRun,
-            $planNetworkRepair,
+            $prepareMigrateRun,
+            $prepareNetworkMigrateRun,
+            $prepareRepair,
+            $prepareNetworkRepair,
         );
+        SeedDeclaration::addJobParameterShapes($shapes);
 
         return $shapes;
     }

@@ -124,7 +124,7 @@ final readonly class HandOver
         ExtensionId $extensionId,
     ): HandOverReport {
         if (null === $extension) {
-            return self::unknown($extensionId);
+            return self::notRegistered($extensionId);
         }
 
         return $this->ownership->handOver($extension);
@@ -133,13 +133,13 @@ final readonly class HandOver
     /**
      * the hand-over refused, as no extension of the id is registered
      */
-    private static function unknown(ExtensionId $extensionId): HandOverReport
+    private static function notRegistered(ExtensionId $extensionId): HandOverReport
     {
         return HandOverReport::refused(
             $extensionId,
-            new Refusal(
-                $extensionId->value,
-                InvalidExtensionException::unknown($extensionId)->reason,
+            Refusal::ofExtension(
+                $extensionId,
+                InvalidExtensionException::notRegistered($extensionId)->reason,
             ),
         );
     }

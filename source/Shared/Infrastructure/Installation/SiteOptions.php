@@ -26,37 +26,22 @@ use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Fragment;
-use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Row;
+use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Queries\SiteTables;
 
 /**
- * @internal options of several sites, read from the tables of the sites
- *           in one statement. `get_blog_option()` switches to each site
+ * @internal options of several sites, read from the tables of the sites,
+ *           a set number of them by one statement (`SiteTables`).
+ *           `get_blog_option()` switches to each site
  *           and loads every option the site loads by itself, which a read
  *           of many sites cannot afford. the values are given as the tables
  *           hold them: no filter of an option runs, as the code that adds
  *           one is that of the site of the process, not of the site read
  */
-final class SiteOptions
+final readonly class SiteOptions
 {
-    /**
-     * how many tables one statement names. a statement opens every table
-     * it names, and a server keeps a set number of tables open
-     * (`table_open_cache`: 2000 by default on mariadb, 4000 on mysql):
-     * a hundred takes a twentieth of the smaller, so a read pushes little
-     * of what other requests use out of it
-     */
-    private const int TABLES_PER_STATEMENT = 100;
-
-    /**
-     * whether the tables are read one statement each: an installation may keep
-     * the tables of its sites on several servers, and a statement
-     * over tables of two of them fails. once one failed, the process
-     * sends no other
-     */
-    private bool $readsEachTableApart = false;
-
     public function __construct(
-        private readonly Connection $connection,
+        private Connection $connection,
+        private SiteTables $siteTables,
     ) {}
 
     /**
@@ -71,62 +56,18 @@ final class SiteOptions
      */
     public function values(array $siteIds, array $names): array
     {
+        $selections = array_map(
+            fn(SiteId $siteId): Fragment => $this->selection($siteId, $names),
+            $siteIds,
+        );
         $values = [];
 
-        foreach (
-            array_chunk($siteIds, self::TABLES_PER_STATEMENT) as $chunk
-        ) {
-            foreach ($this->rows($chunk, $names) as $row) {
-                $values[$row->integer('site_id')][$row->text('option_name')]
-                    = maybe_unserialize($row->text('option_value'));
-            }
+        foreach ($this->siteTables->rows($selections) as $row) {
+            $values[$row->integer('site_id')][$row->text('option_name')]
+                = maybe_unserialize($row->text('option_value'));
         }
 
         return $values;
-    }
-
-    /**
-     * @param list<SiteId> $siteIds
-     * @param non-empty-list<string> $names
-     *
-     * @return list<Row>
-     *
-     * @throws DatabaseException
-     */
-    private function rows(array $siteIds, array $names): array
-    {
-        $selections = [];
-
-        foreach ($siteIds as $siteId) {
-            $selections[] = $this->selection($siteId, $names);
-        }
-
-        if (! $this->readsEachTableApart) {
-            $rows = $this->connection->attempted(
-                $this->connection->prepare(
-                    Fragment::joined(' UNION ALL ', ...$selections),
-                ),
-            );
-
-            if (null !== $rows) {
-                return $rows;
-            }
-
-            $this->readsEachTableApart = true;
-        }
-
-        $rows = [];
-
-        foreach ($selections as $selection) {
-            array_push(
-                $rows,
-                ...$this->connection->rows(
-                    $this->connection->prepare($selection),
-                ),
-            );
-        }
-
-        return $rows;
     }
 
     /**

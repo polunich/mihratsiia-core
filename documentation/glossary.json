@@ -20,12 +20,36 @@
           "meaning": "a migration whose name starts with `R__` and that is applied again whenever its file changes, as one that defines a view."
         },
         {
+          "word": "reversible migration",
+          "meaning": "a migration that a rollback can undo, whole by its `down()` or in steps by its `stepDown()`."
+        },
+        {
           "word": "batched migration",
-          "meaning": "a migration applied in steps, which a time limit may stop between two of them and a later run resumes."
+          "meaning": "a migration applied or undone in steps, which a time limit may stop between two of them and a later run resumes."
+        },
+        {
+          "word": "automatic migration",
+          "meaning": "the work of a site that applies the migrations of an extension with no operator asking for it, where the code of the extension switched it on."
+        },
+        {
+          "word": "manual migration",
+          "meaning": "a migration that a run which starts by itself passes over and leaves to an operator, as one that takes long."
+        },
+        {
+          "word": "removed migration",
+          "meaning": "a migration that its extension no longer ships and declares removed, with the version that removed it."
+        },
+        {
+          "word": "dependency",
+          "meaning": "a migration that another one needs applied before it, mostly one of another extension, as the code of either extension declares."
+        },
+        {
+          "word": "dependent",
+          "meaning": "a migration that waits for another one, seen from the one it needs."
         },
         {
           "word": "extension",
-          "meaning": "the migrations that one plugin or theme registers under one id."
+          "meaning": "the migrations and the seeds that one plugin or theme registers under one id."
         },
         {
           "word": "owner",
@@ -33,7 +57,11 @@
         },
         {
           "word": "target",
-          "meaning": "what one application of a migration changes: the installation as a whole, one network, or one site."
+          "meaning": "what one application of a migration changes, or one run of a seed fills: the installation as a whole, one network, or one site."
+        },
+        {
+          "word": "target kind",
+          "meaning": "what a migration is applied once for, or a seed run for: the installation, each network or each site, as the directory of its file tells."
         },
         {
           "word": "state",
@@ -48,12 +76,24 @@
           "meaning": "the migrations that an extension applied with a runner of its own before, recorded as applied without running."
         },
         {
+          "word": "history table",
+          "meaning": "the table in which another runner kept the migrations it applied, which the core reads as a baseline."
+        },
+        {
           "word": "ledger",
           "meaning": "the record of where each migration stands on each target it reached."
         },
         {
+          "word": "skip",
+          "meaning": "a migration whose condition does not hold on its target, which a migrate run passes over and asks again the next time."
+        },
+        {
+          "word": "planned migration",
+          "meaning": "a migration that a migrate run would apply, numbered in the order of the run."
+        },
+        {
           "word": "refusal",
-          "meaning": "an extension or a migration that a run would not touch, with the reason."
+          "meaning": "an extension or a migration that a run would not touch, or an extension whose seeds would not be run or a job did not run, with the reason."
         },
         {
           "word": "reason",
@@ -78,7 +118,11 @@
         },
         {
           "word": "rollback",
-          "meaning": "the kind of run that undoes the migrations one migrate run applied, the last first."
+          "meaning": "the kind of run that undoes the migrations one migrate run applied, the last first. a job is rolled back by a rollback of each of its migrate runs, on the sites and then above them."
+        },
+        {
+          "word": "rollback plan",
+          "meaning": "what a rollback would undo, in its order, and why it would refuse, read before it runs."
         },
         {
           "word": "repair",
@@ -135,11 +179,32 @@
         },
         {
           "word": "trigger",
-          "meaning": "what made the core start a job by itself, as a new site."
+          "meaning": "what made the core start a job by itself: a new site, or the check a site makes by itself."
         },
         {
           "word": "lock",
-          "meaning": "what one process holds while it changes the ledger, so that no other changes it at the same time."
+          "meaning": "what one process holds while it changes the ledger or runs seeds, so that no other does either at the same time."
+        }
+      ]
+    },
+    {
+      "name": "seeds",
+      "title": "seeds",
+      "text": [
+        "data for development, a demonstration or tests, and what came of writing it."
+      ],
+      "terms": [
+        {
+          "word": "seed",
+          "meaning": "a file that fills the tables of a target with data for development, a demonstration or tests, and that runs only where it is asked for."
+        },
+        {
+          "word": "batched seed",
+          "meaning": "a seed run in steps, which a time limit may stop between two of them and a later call of the job resumes."
+        },
+        {
+          "word": "seed outcome",
+          "meaning": "what one seed came to on one target in a job."
         }
       ]
     },

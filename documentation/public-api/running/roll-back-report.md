@@ -2,7 +2,7 @@
 
 `Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\RollBackReport`
 
-what a rollback did: an outcome per migration and target it undid or failed to undo, and its refusals
+what a rollback did: an outcome per migration and target it undid, paused at or failed to undo, its refusals, and whether it completed
 
 `final readonly class RollBackReport implements `[`Report`](../running/report.md)
 
@@ -26,7 +26,7 @@ the migrations it undid
 isComplete(): bool
 ```
 
-a rollback ignores the time limit: stopping halfway would leave a migrate run half undone
+false when the time limit stopped the rollback before every migration of the migrate run was undone: a rollback of the same run goes on with what is left. a step of the rollback of a whole job is not complete either while a run of the job is left to undo on its site
 
 ### `hasProgressed()`
 

@@ -8,6 +8,8 @@ a cursor is a place in the data, such as the id of the last post done, and fails
 
 a step must be safe to run twice: this one marks the same posts again.
 
+a migration that also implements `BatchedReversible` is undone in steps: a rollback calls `stepDown()` with null first, then with the cursor the step before returned. one that reached its time limit leaves the migration rolling back, and one whose step failed leaves it failed: either goes on from the last cursor once the same migrate run is rolled back again. a migrate run that comes first applies the migration again from its first step.
+
 `recipes/migrations/site/2026_03_02_000001_mark_posts_reviewed.php`:
 
 ```php
@@ -16,37 +18,71 @@ a step must be safe to run twice: this one marks the same posts again.
 declare(strict_types=1);
 
 use Polunich\Mihratsiia\Core\Migration\Domain\Batched;
+use Polunich\Mihratsiia\Core\Migration\Domain\BatchedReversible;
 use Polunich\Mihratsiia\Core\Migration\Domain\Context;
 
-return new class implements Batched {
+return new class implements Batched, BatchedReversible {
     public function step(Context $context, ?string $cursor): ?string
     {
-        global $wpdb;
-
-        // the cursor is the id of the last post of the step before;
-        // a step run again marks the same posts again, which changes nothing
-        $ids = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT ID FROM {$wpdb->posts}"
-                    . ' WHERE ID > %d ORDER BY ID LIMIT 100',
-                (int) $cursor,
-            ),
-        );
+        $ids = self::postsAfter($cursor);
 
         foreach ($ids as $id) {
-            update_post_meta((int) $id, '_recipes_reviewed', '1');
+            update_post_meta($id, '_recipes_reviewed', '1');
         }
 
         return [] === $ids ? null : (string) end($ids);
+    }
+
+    public function stepDown(Context $context, ?string $cursor): ?string
+    {
+        $ids = self::postsAfter($cursor);
+
+        foreach ($ids as $id) {
+            delete_post_meta($id, '_recipes_reviewed');
+        }
+
+        return [] === $ids ? null : (string) end($ids);
+    }
+
+    /**
+     * the ids of the next hundred posts: the cursor is the id of the last post
+     * of the step before. a step run again takes the same posts again,
+     * which changes nothing
+     *
+     * @return list<positive-int>
+     */
+    private static function postsAfter(?string $cursor): array
+    {
+        global $wpdb;
+
+        /** @var list<positive-int> $ids */
+        $ids = array_map(
+            intval(...),
+            $wpdb->get_col(
+                $wpdb->prepare(
+                    "SELECT ID FROM {$wpdb->posts}"
+                        . ' WHERE ID > %d ORDER BY ID LIMIT 100',
+                    (int) $cursor,
+                ),
+            ),
+        );
+
+        return $ids;
     }
 };
 ```
 
 ## make a migration that can be undone
 
-a migration that also implements `Reversible` has a `down()`. `rollback` undoes one migrate run, its newest migration first, and only where every versioned migration of that migrate run can be undone.
+a migration that also implements `Reversible` has a `down()`; one whose undoing takes too long for one request, a `Batched` one or not, implements `BatchedReversible` instead. `rollback` undoes one migrate run, its newest migration first, and only where every versioned migration of that migrate run can be undone. an undone migration is `rolled back` from then, and the next migrate run applies it again.
 
-`down()` must be safe to run again, as `up()` is: a rollback cut off after `down()` leaves the migration rolling back, and the next rollback runs `down()` again, so this one drops the table only where it exists. a `down()` that fails, or a rollback cut off, leaves the migration for the next migrate run, which applies it again on top of what is left.
+`down()` must be safe to run again, as `up()` is: where it failed, or a rollback was cut off before it recorded the result, the next rollback runs it again. this one drops the table only where it exists. a migrate run that comes before that rollback applies the migration again on top of what is left.
+
+a rollback refuses a migration whose file changed since it was applied. where the change mends its `down()`, a migrate run applies the failed migration by the mended file, and a rollback of that migrate run undoes it.
+
+with `--dry-run`, `rollback` lists the migrations it would undo, in its order, and why it would refuse, and undoes nothing. `RollbackControl::plan()` tells the same, and so do the relationships `rollbackMigrations` and `rollbackRefusals` of a migrate run and of a site in the REST API.
+
+with `--job`, `rollback` undoes every migrate run of one job, as of a `migrate --all-sites`: first on each site the job changed, by a process of that site, then on the network and on the installation. it reads first what each site would undo, and where one refuses or does not answer it undoes nothing. in PHP, `RollbackControl::jobPlan()` tells what would be undone, and each call of `RollbackControl::startJobRollback()` starts the next job that undoes a part of it, until nothing is left, and refuses where the command would. in the REST API, `rollbackMigrations` and `rollbackRefusals` of each site of the job tell what is left to undo there.
 
 `recipes/migrations/site/2026_03_01_000001_create_bookmarks.php`:
 
@@ -83,7 +119,10 @@ return new class implements Migration, Reversible {
 ```
 
 ```sh
+wp mihratsiia migration rollback --dry-run
 wp mihratsiia migration rollback
+wp mihratsiia migration rollback --job=7 --dry-run
+wp mihratsiia migration rollback --job=7
 ```
 
 ## keep a role or a setting in step with a file
@@ -118,7 +157,11 @@ return new class implements Migration {
 
 ## apply a migration only where it makes sense
 
-a migration that implements `Conditional` is asked `isApplicable()` before it runs. where it answers false the migration is skipped without a row in the ledger, and the next migrate run asks again; the history tells of the skip.
+a migration that implements `Conditional` is asked `isApplicable()` before it runs. where it answers false the migration is skipped, and the next migrate run asks again; the history tells of the skip.
+
+a skipped migration has the state `skipped` and is not outstanding. the status and the checks of a site ask `isApplicable()` as well, so it changes nothing and answers fast.
+
+a `Batched` migration is asked no more once its first step ended: the next migrate run goes on from its cursor, so a condition on the data that its steps change does not leave that data half moved.
 
 `recipes/migrations/site/2026_03_03_000001_start_sharing.php`:
 
@@ -146,11 +189,111 @@ return new class implements Migration, Conditional {
 };
 ```
 
+## wait for a migration of another plugin
+
+a plugin whose migration reads or changes what another plugin made names the migration it needs, as `<extension id>/<migration name>`, where it registers its extension. a migrate run applies the needed one first, even where it was asked for the migrations of this plugin alone.
+
+where the needed one is not applied and cannot be, as where it failed or no active plugin registers it, the migrate run refuses the migration that needs it and tells why. it waits with those after it in its extension, and the next migrate run asks again.
+
+the condition of a migration is asked first, and one whose condition does not hold needs nothing: this one is skipped on a site without the other plugin.
+
+a rollback refuses to undo a migration that an applied one needs, and names the run to roll back first. a repeatable migration that needs one stops no rollback.
+
+where the other plugin does not know of this one, `withDependents()` tells the same from the needed side: which migrations of the other plugin have to wait for one of this plugin.
+
+`recipes/migrations/site/2026_03_05_000001_bookmark_albums.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Conditional;
+use Polunich\Mihratsiia\Core\Migration\Domain\Context;
+use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
+
+return new class implements Migration, Conditional {
+    public function isApplicable(Context $context): bool
+    {
+        // the gallery plugin is active on the site
+        return false !== has_action(
+            'mihratsiia_migration_register',
+            'gallery_register_migrations',
+        );
+    }
+
+    public function up(Context $context): void
+    {
+        global $wpdb;
+
+        // an album that has its bookmark is left out
+        $wpdb->query(
+            "INSERT INTO {$wpdb->prefix}recipes_bookmarks (url)
+            SELECT CONCAT('/albums/', album.id)
+            FROM {$wpdb->prefix}gallery_albums album
+            LEFT JOIN {$wpdb->prefix}recipes_bookmarks bookmark
+                ON bookmark.url = CONCAT('/albums/', album.id)
+            WHERE bookmark.id IS NULL",
+        );
+    }
+};
+```
+
+`recipes/recipes.php`:
+
+```php
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
+use Recipes\OldRecord;
+
+use function Recipes\laravel_adapter;
+
+require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/old-record.php';
+require_once __DIR__ . '/laravel.php';
+require_once __DIR__ . '/apply.php';
+require_once __DIR__ . '/failures.php';
+
+function recipes_register_migrations(Registry $registry): void
+{
+    $registry->register(
+        Extension::plugin(
+            'recipes',
+            __FILE__,
+            site: __DIR__ . '/migrations/site',
+        )
+            ->withRemovedMigrations(
+                site: ['2026_02_01_000001_create_notes' => '2.0.0'],
+            )
+            ->withDependencies([
+                '2026_03_05_000001_bookmark_albums' => [
+                    'gallery/2026_01_01_000001_create_albums',
+                ],
+            ])
+            ->withAutomaticMigration()
+            ->withManualMigrations(['2026_03_02_000001_mark_posts_reviewed'])
+            ->withSeeds(site: __DIR__ . '/seeds/site')
+            ->withBaseline(new OldRecord())
+            ->withAdapter(laravel_adapter()),
+    );
+}
+
+add_action('mihratsiia_migration_register', 'recipes_register_migrations');
+```
+
+```sh
+wp mihratsiia migration migrate --extension=recipes --dry-run
+```
+
 ## bring what another runner applied
 
 a plugin that applied migrations with a runner of its own hands its record over as a `Baseline`: what the baseline lists is taken as applied and is not run here. it is read until the extension has rows of its own in the ledger, and never after.
 
 the extension takes the baseline where the plugin registers it.
+
+where that runner was Laravel's migrator or `deliciousbrains/wp-migrations`, the core reads the table it kept: `Laravel\Baseline` and `WpMigrations\Baseline` name it, by where it lies: `ofEachSite()` for a table of each site, `ofNetwork()` and `ofInstallation()` for one table under the base prefix of the database, each with the name of the table where it is not the one that runner makes. of its rows, those that name a migration the extension ships or declares removed are taken: such a table holds the migrations of other code too.
 
 `recipes/old-record.php`:
 
@@ -211,7 +354,6 @@ require_once __DIR__ . '/vendor/autoload.php';
 require_once __DIR__ . '/old-record.php';
 require_once __DIR__ . '/laravel.php';
 require_once __DIR__ . '/apply.php';
-require_once __DIR__ . '/after-update.php';
 require_once __DIR__ . '/failures.php';
 
 function recipes_register_migrations(Registry $registry): void
@@ -222,6 +364,69 @@ function recipes_register_migrations(Registry $registry): void
             __FILE__,
             site: __DIR__ . '/migrations/site',
         )
+            ->withRemovedMigrations(
+                site: ['2026_02_01_000001_create_notes' => '2.0.0'],
+            )
+            ->withDependencies([
+                '2026_03_05_000001_bookmark_albums' => [
+                    'gallery/2026_01_01_000001_create_albums',
+                ],
+            ])
+            ->withAutomaticMigration()
+            ->withManualMigrations(['2026_03_02_000001_mark_posts_reviewed'])
+            ->withSeeds(site: __DIR__ . '/seeds/site')
+            ->withBaseline(new OldRecord())
+            ->withAdapter(laravel_adapter()),
+    );
+}
+
+add_action('mihratsiia_migration_register', 'recipes_register_migrations');
+```
+
+## stop shipping an old migration
+
+a plugin that drops the file of an old migration declares it removed where it registers its extension, by the kind of target the migration was applied to: its name and the first version of the plugin without it. a site that applied the migration keeps its row, marked deleted, and needs no repair.
+
+a site that gets the plugin after that has only the migrations that are left, so these have to make all that the plugin needs. the ledger keeps the removed one there as `replaced`.
+
+a site updated from a version before the migration to one after it never applied it and lacks what it changed. a migrate run refuses the extension on that site, or on all of them where it was a migration of the network or of the installation, and names the version: install the last one before it, migrate, and update again.
+
+`recipes/recipes.php`:
+
+```php
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
+use Recipes\OldRecord;
+
+use function Recipes\laravel_adapter;
+
+require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/old-record.php';
+require_once __DIR__ . '/laravel.php';
+require_once __DIR__ . '/apply.php';
+require_once __DIR__ . '/failures.php';
+
+function recipes_register_migrations(Registry $registry): void
+{
+    $registry->register(
+        Extension::plugin(
+            'recipes',
+            __FILE__,
+            site: __DIR__ . '/migrations/site',
+        )
+            ->withRemovedMigrations(
+                site: ['2026_02_01_000001_create_notes' => '2.0.0'],
+            )
+            ->withDependencies([
+                '2026_03_05_000001_bookmark_albums' => [
+                    'gallery/2026_01_01_000001_create_albums',
+                ],
+            ])
+            ->withAutomaticMigration()
+            ->withManualMigrations(['2026_03_02_000001_mark_posts_reviewed'])
+            ->withSeeds(site: __DIR__ . '/seeds/site')
             ->withBaseline(new OldRecord())
             ->withAdapter(laravel_adapter()),
     );
@@ -234,7 +439,9 @@ add_action('mihratsiia_migration_register', 'recipes_register_migrations');
 
 a plugin whose migrations were written for Laravel's migrator keeps the files as they are and gives its extension the adapter of the core. the adapter is handed what a runner does to a migration before calling it: here it points the connection at the database of WordPress, with the prefix of the site.
 
-the plugin brings `illuminate/database` itself. a file of Laravel and one written for the core stand in one directory, and a migration with a `down()` is undone by a rollback.
+the plugin brings `illuminate/database` itself. a file of Laravel and one written for the core stand in one directory, and a migration with a `down()` is undone by a rollback. `wp mihratsiia migration create` writes a new migration of the extension in the form of Laravel too, through the same adapter.
+
+the adapter a plugin wrote for another format does the same once it implements `MigrationWriter`.
 
 a file of Laravel is run again as any migration is, so this one creates its table only where `hasTable()` finds none.
 
@@ -326,9 +533,195 @@ return new class extends Migration {
 };
 ```
 
+## let each site apply the migrations by itself
+
+an extension registered with `withAutomaticMigration()` needs no operator after an update: each site applies its migrations by an event of WP-Cron, `mihratsiia_migration_check_site`, and never in the request of a visitor or of a page of the admin. the event is due as soon as an update of a plugin or a theme ended, or as the plugins or the theme of the site changed, and once an hour besides.
+
+WP-Cron runs the events of a site as somebody opens it. so on a network each site applies its own after its next visit, and until then the new code of the plugin runs over the tables as they were: it asks whether a new table or column is there before it relies on it.
+
+a migration that takes long or puts a load on the database is named in `withManualMigrations()` and waits for an operator, while those after it are applied. the code of the release does without it, and a later migration that relies on it names it in `withDependencies()` and waits with it. a site that is being created has no data yet, so the manual migrations of the site itself are applied there with the others.
+
+a migration that failed, broke off or was rolled back is not tried again by itself: the extension waits there for an operator, who starts a migrate run. an extension that runs after another waits as well while the other one has migrations to apply that wait for an operator.
+
+an operator switches it off with the filter `mihratsiia_migration_migrates_site_automatically`, for one extension or for all, and cannot switch it on: only the plugin knows that its migrations can be applied with no operator there. the status tells of each migration whether the site applies it by itself.
+
+`recipes/recipes.php`:
+
+```php
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
+use Recipes\OldRecord;
+
+use function Recipes\laravel_adapter;
+
+require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/old-record.php';
+require_once __DIR__ . '/laravel.php';
+require_once __DIR__ . '/apply.php';
+require_once __DIR__ . '/failures.php';
+
+function recipes_register_migrations(Registry $registry): void
+{
+    $registry->register(
+        Extension::plugin(
+            'recipes',
+            __FILE__,
+            site: __DIR__ . '/migrations/site',
+        )
+            ->withRemovedMigrations(
+                site: ['2026_02_01_000001_create_notes' => '2.0.0'],
+            )
+            ->withDependencies([
+                '2026_03_05_000001_bookmark_albums' => [
+                    'gallery/2026_01_01_000001_create_albums',
+                ],
+            ])
+            ->withAutomaticMigration()
+            ->withManualMigrations(['2026_03_02_000001_mark_posts_reviewed'])
+            ->withSeeds(site: __DIR__ . '/seeds/site')
+            ->withBaseline(new OldRecord())
+            ->withAdapter(laravel_adapter()),
+    );
+}
+
+add_action('mihratsiia_migration_register', 'recipes_register_migrations');
+```
+
+```sh
+wp mihratsiia migration status --fields=migration_name,state,is_automatic
+```
+
+## run files written for wp-migrations
+
+a plugin whose migrations were written for `deliciousbrains/wp-migrations` keeps the files as they are and gives its extension the adapter of the core for them: a file named `<yyyy>_<mm>_<dd>_<class>.php` declares that class, with `run()` and, where it can be undone, `rollback()`. the baseline beside it tells what that runner applied on each site.
+
+such a file extends `AbstractMigration` of that package, so the plugin keeps the package among its requirements for as long as it ships such files, and no longer starts its runner: the adapter loads `dbDelta()` before it calls a migration, as that runner did.
+
+a file of that runner is run again as any migration is, so this one makes its table with `dbDelta()`, which changes nothing of a table that matches its description already. a new migration of the extension is a file of the core.
+
+`newsletter/newsletter.php`:
+
+```php
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\WpMigrations\Adapter;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\WpMigrations\Baseline;
+
+require_once __DIR__ . '/vendor/autoload.php';
+
+function newsletter_register_migrations(Registry $registry): void
+{
+    $registry->register(
+        Extension::plugin(
+            'newsletter',
+            __FILE__,
+            site: __DIR__ . '/migrations/site',
+        )
+            ->withAdapter(new Adapter())
+            ->withBaseline(Baseline::ofEachSite()),
+    );
+}
+
+add_action('mihratsiia_migration_register', 'newsletter_register_migrations');
+```
+
+`newsletter/migrations/site/2025_11_03_CreateSubscribersTable.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use DeliciousBrains\WPMigrations\Database\AbstractMigration;
+
+class CreateSubscribersTable extends AbstractMigration
+{
+    public function run(): void
+    {
+        global $wpdb;
+
+        dbDelta(
+            "CREATE TABLE {$wpdb->prefix}newsletter_subscribers (
+            id bigint(20) NOT NULL auto_increment,
+            email varchar(190) NOT NULL,
+            PRIMARY KEY  (id)
+            ) {$this->get_collation()};",
+        );
+    }
+
+    public function rollback(): void
+    {
+        global $wpdb;
+
+        $wpdb->query(
+            "DROP TABLE IF EXISTS {$wpdb->prefix}newsletter_subscribers",
+        );
+    }
+}
+```
+
+## leave the old runner
+
+once the baseline is taken, the plugin has no use for what the old runner kept, and an ordinary migration removes it. the release that brings the baseline may bring that migration too: the first migrate run of a network records what the old runner applied on every site before it applies anything, so a site keeps it after the rows of that runner are gone.
+
+the table of the old runner is shared: every plugin of the site that ran it keeps its rows there. so the migration deletes the rows of its own plugin, by the names it lists and by no pattern, and leaves the table: another plugin may write its row between a look at an empty table and its drop. a site made since has no such table, and nothing to leave.
+
+a table above the sites, one that `ofNetwork()` or `ofInstallation()` names, is one for every network of the installation. its rows go only after each network had its first migrate run: a network that comes later finds no record and applies every migration again.
+
+`newsletter/migrations/site/2026_04_01_000001_leave_old_runner.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Context;
+use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
+
+return new class implements Migration {
+    /**
+     * the migrations of this plugin that the old runner applied.
+     * other code of the site may keep rows of its own in the same table,
+     * so only the rows of these names are deleted, and the table stays
+     */
+    private const array APPLIED_MIGRATIONS = [
+        '2025_11_03_CreateSubscribersTable',
+    ];
+
+    public function up(Context $context): void
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'dbrns_migrations';
+        $found = $wpdb->get_var(
+            $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)),
+        );
+
+        // a site made since the plugin left the old runner has no such table
+        if (null === $found) {
+            return;
+        }
+
+        foreach (self::APPLIED_MIGRATIONS as $name) {
+            $wpdb->delete($table, ['name' => $name]);
+        }
+    }
+};
+```
+
 ## apply the migrations from PHP
 
-the migrator of the process does from PHP what the commands do: it tells where the migrations stand and runs them. it reads the extensions once the theme is loaded, so it is asked from what runs later, here a command of WP-CLI that the plugin adds and the cron of the server runs.
+PHP does what the commands do: the reader of the status tells where the migrations stand, and the migrator of the process runs them. both read the extensions once the theme is loaded, so they are asked from what runs later, here a command of WP-CLI that the plugin adds and the cron of the server runs.
+
+the migrator migrates the site of its process and takes as long as that site does. a network has many, so code starts a job of them instead (`startMigrateRun()`, and `startCheck()` and `startRepair()` alike), which returns at once and serves no site: a null filter stands for every site WordPress does not block, and one as `['id' => ['@in' => [2, 3]]]` keeps some.
+
+any process performs the job later: `Core::jobControl()->perform()` serves one site after another, each in a process of its own, until none is left or the time of its process is over, and a job still running goes on from there in the next call. `wp mihratsiia job perform` does the same.
+
+one process performs a job at a time. `performStep()` serves a single site, for code that has several processes of its own share a job, as many at a time as the job tells in `concurrency`.
 
 `recipes/apply.php`:
 
@@ -342,6 +735,7 @@ namespace Recipes;
 use Polunich\Mihratsiia\Core\Core;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Conclusion;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Migrator;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Status\StatusReader;
 use WP_CLI;
 
 /**
@@ -349,9 +743,9 @@ use WP_CLI;
  * on the installation, on the network and on this site,
  * and tells whether nothing is left
  */
-function apply_migrations(Migrator $migrator): bool
+function apply_migrations(StatusReader $status, Migrator $migrator): bool
 {
-    if (! $migrator->hasOutstanding('recipes', get_current_blog_id())) {
+    if (! $status->hasOutstanding('recipes', get_current_blog_id())) {
         return true;
     }
 
@@ -369,7 +763,7 @@ function apply_migrations(Migrator $migrator): bool
  */
 function apply_command(): void
 {
-    if (! apply_migrations(Core::migrator())) {
+    if (! apply_migrations(Core::statusReader(), Core::migrator())) {
         WP_CLI::error('a migration of recipes failed or is left outstanding');
     }
 
@@ -385,125 +779,17 @@ if (defined('WP_CLI') && WP_CLI && class_exists(WP_CLI::class)) {
 }
 ```
 
-## apply the migrations on every site after an update
-
-the migrator migrates the site of its process and takes as long as that site does. a network has many, so code starts a job of them instead (`startMigrateRun()`, and `startCheck()` and `startRepair()` alike), which returns at once and serves no site: a null filter stands for every site WordPress does not block, and one as `['id' => ['@in' => [2, 3]]]` keeps some.
-
-any process performs the job later, here an event of the cron of WordPress. `perform()` serves one site after another, each in a process of its own, until none is left or the time of its process is over: a job still running goes on from there in the next event. where an event ended before it scheduled the next, `wp mihratsiia job perform` takes the job to its end.
-
-one process performs a job at a time. `performStep()` serves a single site, for code that has several processes of its own share a job, as many at a time as the job tells in `concurrency`.
-
-`recipes/after-update.php`:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Recipes;
-
-use Polunich\Mihratsiia\Core\Core;
-use Polunich\Mihratsiia\Core\Job\Domain\Sites\PerformedElsewhereException;
-use Polunich\Mihratsiia\Core\Job\Domain\State;
-use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobControl;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Migrator;
-
-const PERFORM_JOB = 'recipes_perform_job';
-
-/**
- * starts a migrate run of the plugin on every site and leaves it
- * to the cron of wordpress, so the request that asks for it waits for no site
- */
-function start_on_every_site(Migrator $migrator): int
-{
-    $job = $migrator->startMigrateRun(null, ['recipes']);
-
-    wp_schedule_single_event(time(), PERFORM_JOB, [$job->id]);
-
-    return $job->id;
-}
-
-/**
- * serves the sites of the job this process has the time for,
- * and has the next event go on where sites are left
- */
-function perform_job(JobControl $jobControl, int $jobId): void
-{
-    try {
-        $isLeft = State::Running === $jobControl->perform($jobId)->state;
-    } catch (PerformedElsewhereException) {
-        // the next event sees whether the other process ended the job
-        $isLeft = true;
-    }
-
-    if ($isLeft) {
-        wp_schedule_single_event(
-            time() + MINUTE_IN_SECONDS,
-            PERFORM_JOB,
-            [$jobId],
-        );
-    }
-}
-
-/**
- * the event of the cron, which performs the job
- * with the job control of its process
- */
-function perform_scheduled_job(int $jobId): void
-{
-    perform_job(Core::jobControl(), $jobId);
-}
-
-add_action(PERFORM_JOB, __NAMESPACE__ . '\perform_scheduled_job');
-
-/**
- * whether an update wordpress completed is one of this plugin:
- * wordpress names a plugin updated alone, and lists those updated together
- *
- * @param array<string, mixed> $update
- */
-function is_of_this_plugin(array $update): bool
-{
-    return 'update' === ($update['action'] ?? null)
-        && in_array(
-            'recipes/recipes.php',
-            (array) ($update['plugins'] ?? $update['plugin'] ?? []),
-            true,
-        );
-}
-
-/**
- * starts the job once wordpress completed an update of this plugin.
- * the request still runs the code of the version before,
- * so it starts the job alone: the event runs in a later request,
- * which loads the new migrations
- *
- * @param array<string, mixed> $update
- */
-function start_after_update(object $upgrader, array $update): void
-{
-    if (is_of_this_plugin($update)) {
-        start_on_every_site(Core::migrator());
-    }
-}
-
-add_action(
-    'upgrader_process_complete',
-    __NAMESPACE__ . '\start_after_update',
-    10,
-    2,
-);
-```
-
 ```sh
 wp mihratsiia job perform 12
 ```
 
 ## keep the migrations applied from the cron of the server
 
-apart from a new site, which it migrates in the request that creates the site unless the filter `mihratsiia_migration_migrates_new_site` says otherwise, the core applies nothing on its own: a network that wants its migrations applied while nobody is there to do it runs the commands from the cron of its server, for example every night at three: `0 3 * * * cd /path/to/wordpress && wp mihratsiia migration migrate --all-sites --time-limit=300`. a command covers one network, that of `DOMAIN_CURRENT_SITE` in `wp-config.php` unless `--url` names a site of another: an installation of several networks runs it once for each.
+an operator applies what no site applies by itself: the migrations of an extension registered without `withAutomaticMigration()`, those named manual, and those of a site nobody opens, whose WP-Cron does not run. a network that wants them applied while nobody is there to do it runs the commands from the cron of its server, for example every night at three: `0 3 * * * cd /path/to/wordpress && wp mihratsiia migration migrate --all-sites --time-limit=300`. a command covers one network, that of `DOMAIN_CURRENT_SITE` in `wp-config.php` unless `--url` names a site of another: an installation of several networks runs it once for each.
 
-`check` brings the counts the core keeps of each site up to date and applies nothing. once the tables of the core are made, a site checks itself too: as an administrator of the site opens a page of the admin, where the plugins or the theme changed since the last check or the code registers something else than it kept, and once an hour, by the event `mihratsiia_migration_check_site` of WP-Cron. WP-Cron runs the events of a site as somebody opens it, so the cron of the server is what checks a site nobody opens. the filter `mihratsiia_migration_checks_site_automatically` returning false leaves every check to an operator. until a site is checked, the network tells its check stale from the moment WordPress stored other plugins or another theme for it.
+a new site is migrated in the request that creates it, whatever its extensions declare, unless the filter `mihratsiia_migration_migrates_new_site` returns false.
+
+`check` brings the counts the core keeps of each site up to date and applies nothing. once the tables of the core are made, a site checks itself too: as an administrator of the site opens a page of the admin where the code registers something else than the last check kept, and by the event of WP-Cron that applies what the site applies by itself. the filter `mihratsiia_migration_checks_site_automatically` returning false leaves every check to an operator, and every migration with it. until a site is checked, the network tells its check stale from the moment WordPress stored other plugins or another theme for it, or ended an update of any.
 
 `migrate` applies what is outstanding on every site, and ends with exit code 1, which the cron reports, when a migration failed, a plugin or theme was refused, the lock is held elsewhere, a site was not reached, or a call of a site reached the time limit before it applied anything.
 
@@ -544,6 +830,107 @@ function report_failure(MigrationFailed $event): void
 }
 
 add_action('mihratsiia_migration_failed', __NAMESPACE__ . '\report_failure');
+```
+
+## fill the tables with data for development
+
+a seed is a file that writes data for development, a demonstration or tests. it returns a `Seed`, whose `run()` fills one target, and lies in a directory the extension names with `withSeeds()`. the seeds of a target run in the order of their names.
+
+nothing runs a seed by itself, neither a migrate run nor a new site: an operator asks for it with `wp mihratsiia seed run`, and code with `Core::seeder()`, as a test of the plugin that needs rows does. data that every site needs is no seed: a repeatable migration writes it.
+
+the seeds wait until every migration of the extension is applied, since they write to the tables it makes. a seed that fails stops its extension and those that run after it, and `wp mihratsiia seed outcome list` tells why.
+
+every run runs the seeds from their start, so a seed is safe to repeat: this one adds a bookmark only where none has its address. one too long for a request returns the `Batched` of the seeds and is run in steps, as a migration is.
+
+on production the command asks before it runs, and `Seeder::run()` refuses unless it is told `isProductionConfirmed: true`. WordPress takes a site for production where `WP_ENVIRONMENT_TYPE` is not set, so the machine of a developer sets it to `local`.
+
+`recipes/seeds/site/bookmarks.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Seed\Domain\Context;
+use Polunich\Mihratsiia\Core\Seed\Domain\Seed;
+
+return new class implements Seed {
+    private const array URLS = [
+        '/recipes/pancakes',
+        '/recipes/borscht',
+        '/recipes/apple-pie',
+    ];
+
+    public function run(Context $context): void
+    {
+        global $wpdb;
+
+        foreach (self::URLS as $url) {
+            // a bookmark an earlier run added is left as it is
+            $wpdb->query($wpdb->prepare(
+                "INSERT INTO {$wpdb->prefix}recipes_bookmarks (url)
+                SELECT %s FROM DUAL WHERE NOT EXISTS (
+                    SELECT 1 FROM {$wpdb->prefix}recipes_bookmarks
+                    WHERE url = %s
+                )",
+                $url,
+                $url,
+            ));
+        }
+
+        $context->log(sprintf('%d bookmarks', count(self::URLS)));
+    }
+};
+```
+
+`recipes/recipes.php`:
+
+```php
+declare(strict_types=1);
+
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
+use Recipes\OldRecord;
+
+use function Recipes\laravel_adapter;
+
+require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/old-record.php';
+require_once __DIR__ . '/laravel.php';
+require_once __DIR__ . '/apply.php';
+require_once __DIR__ . '/failures.php';
+
+function recipes_register_migrations(Registry $registry): void
+{
+    $registry->register(
+        Extension::plugin(
+            'recipes',
+            __FILE__,
+            site: __DIR__ . '/migrations/site',
+        )
+            ->withRemovedMigrations(
+                site: ['2026_02_01_000001_create_notes' => '2.0.0'],
+            )
+            ->withDependencies([
+                '2026_03_05_000001_bookmark_albums' => [
+                    'gallery/2026_01_01_000001_create_albums',
+                ],
+            ])
+            ->withAutomaticMigration()
+            ->withManualMigrations(['2026_03_02_000001_mark_posts_reviewed'])
+            ->withSeeds(site: __DIR__ . '/seeds/site')
+            ->withBaseline(new OldRecord())
+            ->withAdapter(laravel_adapter()),
+    );
+}
+
+add_action('mihratsiia_migration_register', 'recipes_register_migrations');
+```
+
+```sh
+wp mihratsiia seed create recipes bookmarks
+wp mihratsiia seed run --extension=recipes
+wp mihratsiia seed run --extension=recipes --all-sites --yes
 ```
 
 ## remove what the plugin made as it is deleted

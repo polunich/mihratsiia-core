@@ -29,6 +29,7 @@ use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\MigrationNamespace;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Overviews\StatusSummaryColumns;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\JobCountColumns;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\JobSiteCountColumns;
+use Polunich\Mihratsiia\Core\Seed\Presentation\Cli\SeedNamespace;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Columns;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\CommandNamespace;
 use Polunich\Mihratsiia\Core\Shared\Presentation\Cli\Rows;
@@ -39,7 +40,8 @@ use Polunich\Mihratsiia\Core\Site\Presentation\Cli\SiteRows;
  * the commands of the core
  *
  * each kind of work has a group of its own, `migration` for the migrations
- * of the plugins and themes, `job` for the jobs that carry that work out,
+ * of the plugins and themes, `seed` for the data they fill their tables with,
+ * `job` for the jobs that carry that work out,
  * `site` for the sites of the network and what each module keeps of them,
  * `core-copy` for the copies of the core they bundle;
  * `uninstall` drops what the core keeps, all of it at once;
@@ -62,6 +64,7 @@ final class TopLevelNamespace extends CommandNamespace
      */
     public const array SUBCOMMANDS = [
         MigrationNamespace::NAME => MigrationNamespace::class,
+        SeedNamespace::NAME      => SeedNamespace::class,
         JobNamespace::NAME       => JobNamespace::class,
         SiteNamespace::NAME      => SiteNamespace::class,
         CoreCopyNamespace::NAME  => CoreCopyNamespace::class,

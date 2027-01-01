@@ -26,19 +26,23 @@ use Closure;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
 use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Parameters\JobParametersShape;
+use Polunich\Mihratsiia\Core\Job\Presentation\RestApi\Parameters\LimitsMember;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Forget\ForgetParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\HandOver\HandOverParameters;
+use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\Job\RollBackJobParameters;
+use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\Job\RollBackNetworkParameters;
 use Polunich\Mihratsiia\Core\Ledger\Domain\RollBack\RollBackParameters;
-use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\RestApi\Migrations\NamedExtensions;
 use Polunich\Mihratsiia\Core\Shared\Presentation\RestApi\DescribedCodec;
+use Polunich\Mihratsiia\Core\Shared\Presentation\RestApi\NumberIdCodec;
 use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\Codec;
 use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\ConstCodec;
 use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\ObjectCodec;
-use Polunich\Mihratsiia\Core\Vendor\Polunich\WpJsonApi\Codec\StringCodec;
 
 /**
  * the parameters of a kind of job of the ledger as the REST API writes them.
- * a rollback, which a client may not start, is read by its limits alone.
+ * a rollback, which a client may not start, is read by its limits,
+ * and by the job it undoes where it undoes a whole one.
  * a hand-over and a forget cover the one site their parameters name,
  * so the REST API, which starts a job over the sites of a filter,
  * reads them by their extension and their limits and never starts one.
@@ -74,6 +78,32 @@ final readonly class RunJobParametersShape implements JobParametersShape
             members: [LimitsMember::NAME => LimitsMember::codec()],
             toMembers: static fn(RollBackParameters $parameters): array
                 => [LimitsMember::NAME => LimitsMember::write($parameters->limits)],
+        );
+    }
+
+    /**
+     * @return self<RollBackJobParameters>
+     */
+    public static function rollBackJob(): self
+    {
+        return new self(
+            RollBackJobParameters::KIND,
+            RollBackJobParameters::class,
+            members: self::undoneJobCodecs(),
+            toMembers: self::undoneJobMembers(...),
+        );
+    }
+
+    /**
+     * @return self<RollBackNetworkParameters>
+     */
+    public static function rollBackNetwork(): self
+    {
+        return new self(
+            RollBackNetworkParameters::KIND,
+            RollBackNetworkParameters::class,
+            members: self::undoneJobCodecs(),
+            toMembers: self::undoneJobMembers(...),
         );
     }
 
@@ -141,6 +171,32 @@ final readonly class RunJobParametersShape implements JobParametersShape
     }
 
     /**
+     * @return array<string, Codec<mixed>>
+     */
+    private static function undoneJobCodecs(): array
+    {
+        return [
+            'undoneJobId' => new DescribedCodec(
+                new NumberIdCodec(),
+                'the job whose migrate runs the job undoes',
+            ),
+            LimitsMember::NAME => LimitsMember::codec(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function undoneJobMembers(
+        RollBackJobParameters|RollBackNetworkParameters $parameters,
+    ): array {
+        return [
+            'undoneJobId'      => (string) $parameters->undoneJobId->value,
+            LimitsMember::NAME => LimitsMember::write($parameters->limits),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function extensionMembers(
@@ -159,11 +215,7 @@ final readonly class RunJobParametersShape implements JobParametersShape
         string $description,
     ): DescribedCodec {
         return new DescribedCodec(
-            new StringCodec(
-                1,
-                ExtensionId::MAXIMUM_LENGTH,
-                pattern: '^' . ExtensionId::PATTERN . '$',
-            ),
+            NamedExtensions::idCodec(),
             $description,
         );
     }

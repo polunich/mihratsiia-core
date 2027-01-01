@@ -22,10 +22,9 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Registrations;
 
-use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\PendingBaseline;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\PendingBaseline;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Activation;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Fingerprints;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\RecordedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\RecordedRegistration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Registration;
@@ -122,6 +121,7 @@ final readonly class ReadRegistrations
                 $siteId,
                 $extension,
                 self::after($extension, $digests),
+                self::neededExtensions($extension, $extensions),
                 ($baselines[$id] ?? null)?->kept(),
             );
             $digests[$id]    = $registration->digest();
@@ -133,11 +133,13 @@ final readonly class ReadRegistrations
 
     /**
      * @param array<array-key, string|null> $after
+     * @param array<array-key, bool> $neededExtensions
      */
     private function registration(
         SiteId $siteId,
         Extension $extension,
         array $after,
+        array $neededExtensions,
         ?PendingBaseline $baseline,
     ): Registration {
         $kind       = $extension->presence->ownerKind();
@@ -156,6 +158,8 @@ final readonly class ReadRegistrations
                 self::directories($extension),
                 $after,
                 $baseline,
+                $extension->declarations,
+                $neededExtensions,
             );
         }
 
@@ -168,6 +172,8 @@ final readonly class ReadRegistrations
             $this->relativeDirectories($owner, $extension),
             $after,
             $baseline,
+            $extension->declarations,
+            $neededExtensions,
         );
     }
 
@@ -232,5 +238,31 @@ final readonly class ReadRegistrations
         ksort($after, SORT_STRING);
 
         return $after;
+    }
+
+    /**
+     * the other extensions a migration of the extension needs one of,
+     * each with whether the site registers it
+     *
+     * @param array<string, Extension> $extensions every extension the code
+     *                                             registers, by its id
+     *
+     * @return array<array-key, bool> by extension id
+     */
+    private static function neededExtensions(
+        Extension $extension,
+        array $extensions,
+    ): array {
+        $needed = [];
+
+        foreach (
+            $extension->declarations->dependencies->extensionIds() as $id
+        ) {
+            if (! $id->equals($extension->id)) {
+                $needed[$id->value] = isset($extensions[$id->value]);
+            }
+        }
+
+        return $needed;
     }
 }

@@ -142,6 +142,24 @@ final class JsonColumn
     }
 
     /**
+     * the lines code logged, as the column keeps them within its capacity:
+     * the trailing lines that do not fit give way to one that counts them
+     *
+     * @param list<string> $lines
+     */
+    public static function encodedLines(
+        array $lines,
+        int $capacityBytes,
+    ): string {
+        return self::encodedList(
+            $lines,
+            static fn(int $count): string
+                => sprintf('(%d more line(s) were left out)', $count),
+            $capacityBytes,
+        );
+    }
+
+    /**
      * the reason as the column keeps it within its capacity (`Column`):
      * the longest text among its parameters gives way,
      * from its end, until it fits,
@@ -338,5 +356,28 @@ final class JsonColumn
         }
 
         return $items;
+    }
+
+    /**
+     * the list of texts the column keeps, empty where it keeps none
+     *
+     * @return list<string>
+     *
+     * @throws DatabaseException when the column holds no JSON,
+     *                           or JSON of no list of texts
+     */
+    public static function decodedTexts(string $column, ?string $json): array
+    {
+        $texts = [];
+
+        foreach (self::decodedList($column, $json) as $item) {
+            if (! is_string($item)) {
+                throw self::unreadable($column);
+            }
+
+            $texts[] = $item;
+        }
+
+        return $texts;
     }
 }

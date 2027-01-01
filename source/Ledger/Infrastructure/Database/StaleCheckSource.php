@@ -139,7 +139,7 @@ final readonly class StaleCheckSource
         $conditions = [
             WpdbStatusSummaries::hasSiteChanged(
                 '`' . self::STALE . '`.',
-                $this->networks->ownId(),
+                $this->networks->servedId(),
             ),
         ];
 

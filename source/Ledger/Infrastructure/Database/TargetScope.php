@@ -66,18 +66,42 @@ final readonly class TargetScope
         };
     }
 
+    /**
+     * the rows of `Scope::Network` whose network or site is gone
+     */
+    public function ofGone(): Fragment
+    {
+        return self::ofNetworksAndSites(
+            $this->networkScope->ofGoneNetwork('`target_id`'),
+            $this->networkScope->ofGoneSite('`target_id`'),
+        );
+    }
+
     private function ofNetwork(): Fragment
     {
+        return self::ofNetworksAndSites(
+            $this->networkScope->ofNetwork('`target_id`'),
+            $this->networkScope->ofSite('`target_id`'),
+        );
+    }
+
+    /**
+     * the rows of the networks and of the sites, each by its condition
+     */
+    private static function ofNetworksAndSites(
+        Fragment $networks,
+        Fragment $sites,
+    ): Fragment {
         return Fragment::joined(
             '',
             '((',
             self::ofKind(TargetKind::Network),
             ' AND ',
-            $this->networkScope->ofNetwork('`target_id`'),
+            $networks,
             ') OR (',
             self::ofKind(TargetKind::Site),
             ' AND ',
-            $this->networkScope->ofSite('`target_id`'),
+            $sites,
             '))',
         );
     }

@@ -42,8 +42,9 @@ use Polunich\Mihratsiia\Core\Vendor\Psr\Clock\ClockInterface;
  * reads where every extension stands on this process's own site
  * and keeps what it found as one observation of the site: the counts
  * of the site target (`StatusSummary`), outstanding, failed and invalid
- * migrations and the extensions refused, with what the code of the site
- * registers (`Registration`), all read from the registry and the files once.
+ * migrations and the extensions and migrations refused, with what the code
+ * of the site registers (`Registration`), all read from the registry
+ * and the files once.
  * the installation and the network belong to no site and are not read:
  * their applied files would be hashed for nothing on every site.
  * two checks of a site may run at once: the one that began later is kept,
@@ -78,7 +79,7 @@ final readonly class Check
      */
     public function __invoke(): StatusSummary
     {
-        $siteId      = $this->sites->ownId();
+        $siteId      = $this->sites->servedId();
         $checkNumber = $this->loadedCode->isWhole()
             ? $this->summaries->beginCheck($siteId)
             : null;

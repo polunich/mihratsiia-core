@@ -26,6 +26,7 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Status;
 
 use LogicException;
+use Polunich\Mihratsiia\Core\Ledger\Application\AskSite;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\Selection;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Network\GatheredStatus;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\Status;
@@ -34,14 +35,10 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionExcepti
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
-use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Explained;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
-use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
-use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Query;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
-use Polunich\Mihratsiia\Core\Site\Application\Serve;
 use Polunich\Mihratsiia\Core\Site\Domain\Site;
 use Polunich\Mihratsiia\Core\Site\Domain\SiteDirectory;
 use Polunich\Mihratsiia\Core\Site\Domain\SiteFields;
@@ -60,7 +57,7 @@ use Polunich\Mihratsiia\Core\Site\Domain\UnreachedException;
 final readonly class GatherStatus
 {
     public function __construct(
-        private Serve $serve,
+        private AskSite $askSite,
         private Sites $sites,
         private SiteDirectory $siteDirectory,
     ) {}
@@ -77,16 +74,19 @@ final readonly class GatherStatus
      */
     public function __invoke(Selection $selection): GatheredStatus
     {
-        $own       = $this->sites->ownId();
+        $servedId  = $this->sites->servedId();
         $siteIds   = $selection->sites ?? $this->notBlocked();
         $statuses  = [];
         $unreached = [];
 
-        if (array_any($siteIds, $own->equals(...))) {
-            $statuses[$own->value] = $this->readOwn($own, $selection);
+        if (array_any($siteIds, $servedId->equals(...))) {
+            $statuses[$servedId->value] = $this->readServed(
+                $servedId,
+                $selection,
+            );
         }
 
-        foreach (self::others($own, $siteIds) as $siteId) {
+        foreach (self::others($servedId, $siteIds) as $siteId) {
             try {
                 $statuses[$siteId->value] = $this->read($siteId, $selection);
             } catch (
@@ -103,10 +103,8 @@ final readonly class GatherStatus
     }
 
     /**
-     * the network and one site as a process of the site reads them.
-     * a site the network does not have is refused
-     * before a process of it is asked,
-     * as why a site was unreached is kept beside that site
+     * the installation, the network and one site,
+     * as a process of the site reads them
      *
      * @param list<ExtensionId>|null $extensions null for every extension
      *
@@ -117,13 +115,9 @@ final readonly class GatherStatus
      */
     public function ofSite(SiteId $siteId, ?array $extensions = null): Status
     {
-        if ([] === $this->siteDirectory->load([$siteId])) {
-            throw UnreachedException::siteNotFound($siteId);
-        }
-
-        return $this->read(
+        return $this->askSite->named(
             $siteId,
-            Selection::everything()->withExtensions($extensions),
+            self::call($siteId, $extensions),
         );
     }
 
@@ -135,10 +129,10 @@ final readonly class GatherStatus
      * @throws DatabaseException
      * @throws ListenerFailedException
      */
-    private function readOwn(SiteId $own, Selection $selection): Status
+    private function readServed(SiteId $servedId, Selection $selection): Status
     {
         try {
-            return $this->read($own, $selection);
+            return $this->read($servedId, $selection);
         } catch (UnreachedException $exception) {
             throw new LogicException(
                 'this process reads its own site itself, yet the site was unreached',
@@ -150,52 +144,33 @@ final readonly class GatherStatus
 
     /**
      * the installation, the network and the site as a process of the site
-     * reads them, the extensions of the selection alone.
-     * a status takes no lock in any process (`StatusCallHandler`),
-     * so meeting one is a defect, and the one failure the ledger's handlers
-     * explain is an extension registered wrongly
+     * reads them, the extensions of the selection alone
      *
      * @throws InvalidExtensionException
      * @throws DatabaseException
      * @throws ListenerFailedException
      * @throws UnreachedException
-     * @throws LogicException when the status met a lock
-     *                        or another explained failure
      */
     private function read(SiteId $siteId, Selection $selection): Status
     {
-        try {
-            return ($this->serve)(
-                $siteId,
-                new StatusCall(
-                    Selection::networkAndSite($siteId)->withExtensions(
-                        $selection->extensions,
-                    ),
-                ),
-            );
-        } catch (UnreachedException|InvalidExtensionException $exception) {
-            throw $exception;
-        } catch (LockHeldException|LockUnavailableException $exception) {
-            throw new LogicException(
-                sprintf(
-                    'the status of site %d met a lock: %s',
-                    $siteId->value,
-                    $exception->getMessage(),
-                ),
-                0,
-                $exception,
-            );
-        } catch (Explained $exception) {
-            throw new LogicException(
-                sprintf(
-                    'the status of site %d failed with a reason the ledger does not tell: %s',
-                    $siteId->value,
-                    $exception->getMessage(),
-                ),
-                0,
-                $exception,
-            );
-        }
+        return ($this->askSite)(
+            $siteId,
+            self::call($siteId, $selection->extensions),
+        );
+    }
+
+    /**
+     * the installation, the network and the site
+     *
+     * @param list<ExtensionId>|null $extensions null for every extension
+     */
+    private static function call(
+        SiteId $siteId,
+        ?array $extensions,
+    ): StatusCall {
+        return new StatusCall(
+            Selection::networkAndSite($siteId)->withExtensions($extensions),
+        );
     }
 
     /**
@@ -220,12 +195,12 @@ final readonly class GatherStatus
      *
      * @return list<SiteId>
      */
-    private static function others(SiteId $own, array $siteIds): array
+    private static function others(SiteId $servedId, array $siteIds): array
     {
         $others = array_values(
             array_filter(
                 $siteIds,
-                static fn(SiteId $siteId): bool => ! $own->equals($siteId),
+                static fn(SiteId $siteId): bool => ! $servedId->equals($siteId),
             ),
         );
         usort(

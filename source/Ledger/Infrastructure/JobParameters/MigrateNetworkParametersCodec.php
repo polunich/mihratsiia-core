@@ -25,7 +25,9 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure\JobParameters;
 use Override;
 use Polunich\Mihratsiia\Core\Job\Domain\Kinds\Parameters;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\ParametersCodec;
+use Polunich\Mihratsiia\Core\Job\Infrastructure\StoredMembers;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateNetworkParameters;
+use Polunich\Mihratsiia\Core\Migration\Infrastructure\StoredExtensionIds;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Filter;
 
 /**
@@ -55,10 +57,10 @@ final readonly class MigrateNetworkParametersCodec implements ParametersCodec
     {
         return [
             'plan'         => JobParameterMembers::plan($parameters->plan),
-            'extensionIds' => JobParameterMembers::extensionIds(
+            'extensionIds' => StoredExtensionIds::encode(
                 $parameters->extensions,
             ),
-            'limits' => JobParameterMembers::limits($parameters->limits),
+            'limits' => StoredMembers::limits($parameters->limits),
         ];
     }
 
@@ -69,10 +71,10 @@ final readonly class MigrateNetworkParametersCodec implements ParametersCodec
     ): MigrateNetworkParameters {
         return new MigrateNetworkParameters(
             JobParameterMembers::planOf($stored['plan'] ?? null),
-            JobParameterMembers::extensionIdsOf(
+            StoredExtensionIds::decode(
                 $stored['extensionIds'] ?? null,
             ),
-            JobParameterMembers::limitsOf($stored['limits'] ?? null),
+            StoredMembers::limitsOf($stored['limits'] ?? null),
         );
     }
 }

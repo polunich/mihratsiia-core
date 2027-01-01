@@ -32,7 +32,9 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusPage;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\MigrationName;
+use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
 use Polunich\Mihratsiia\Core\Shared\Domain\Query\Query;
+use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 
 /**
  * where every migration above the sites stands, those of the installation
@@ -42,8 +44,10 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Query\Query;
  * an extension is refused where every site that registers it refuses it;
  * while one does not, a run of the two targets goes through that site,
  * and the status tells what that site brings.
- * of two sites the lower one tells,
- * and a site no process of which answered comes last
+ * a migration that waits for one of another extension is told
+ * by a site whose run takes it, while there is one.
+ * of several sites the lowest tells, and one that is blocked
+ * or did not answer the last time only where there is no other
  *
  * @internal
  */
@@ -59,11 +63,15 @@ final readonly class NetworkStatus
      * @param list<RegisteredExtension> $refused each extension whose refusal
      *                                           is told, as the site
      *                                           that tells it registers it
+     * @param array<string, SiteId> $takingSites by the key of each entry
+     *                                           a run takes, the site
+     *                                           whose run takes it
      */
     private function __construct(
         public Status $status,
         private array $telling,
         private array $refused,
+        private array $takingSites,
     ) {}
 
     /**
@@ -86,6 +94,7 @@ final readonly class NetworkStatus
         $refusals = [];
         $telling  = [];
         $refused  = [];
+        $waits    = [];
 
         foreach ($byExtension as $forms) {
             usort($forms, self::bySite(...));
@@ -105,6 +114,10 @@ final readonly class NetworkStatus
             ) as [$entry, $form]) {
                 $entries[]                  = $entry;
                 $telling[$entry->id->key()] = $form;
+
+                if ($form->holdsBack($entry)) {
+                    array_push($waits, ...$form->waits);
+                }
             }
 
             // the first site whose refusal holds a migration
@@ -121,11 +134,54 @@ final readonly class NetworkStatus
             }
         }
 
+        [$taken, $takingSites] = self::taken(array_values($telling));
+
         return new self(
-            new Status($entries, $refusals),
+            new Status(
+                $entries,
+                [...$refusals, ...Refusal::distinct($waits)],
+                $taken,
+            ),
             $telling,
             $refused,
+            $takingSites,
         );
+    }
+
+    /**
+     * what a run of the two targets takes, going through the sites
+     * that tell a migration, one after the other
+     *
+     * @param list<RegisteredExtension> $telling
+     *
+     * @return array{list<StatusEntry>, array<string, SiteId>} each once,
+     *                                                         and by its key
+     *                                                         the site
+     *                                                         that takes it
+     */
+    private static function taken(array $telling): array
+    {
+        usort(
+            $telling,
+            static fn(
+                RegisteredExtension $left,
+                RegisteredExtension $right,
+            ): int => $left->siteId->value <=> $right->siteId->value,
+        );
+
+        $taken = [];
+        $sites = [];
+
+        foreach ($telling as $form) {
+            foreach ($form->taken as $entry) {
+                $key = $entry->id->key();
+
+                $taken[$key] ??= $entry;
+                $sites[$key] ??= $form->siteId;
+            }
+        }
+
+        return [array_values($taken), $sites];
     }
 
     /**
@@ -140,29 +196,20 @@ final readonly class NetworkStatus
     }
 
     /**
-     * whether a migrate run of the two targets leaves the migration out:
-     * every site that registers its extension refuses it
-     *
-     * @throws LogicException when the status tells no such migration
-     */
-    public function isHeldBack(StatusEntry $entry): bool
-    {
-        return $this->telling($entry)->isRefused;
-    }
-
-    /**
      * what a migrate run of the two targets takes where:
-     * on the site that registers each outstanding migration of an extension
-     * that is not refused, that extension with those that run before it there,
+     * on the site that registers each migration the run considers
+     * (`StatusEntry::isConsidered()`) of an extension that is not refused,
+     * that extension with those that run before it there,
      * so that one of them that fails stops it as on any run;
+     * a migration that waits is taken there as well,
      * and each extension refused on the site that tells why,
-     * so that the run tells it as well
+     * so that the run tells of both
      */
     public function migratePlan(): NetworkPlan
     {
         $taken = $this->refused;
 
-        foreach ($this->status->outstandingEntries() as $entry) {
+        foreach ($this->status->consideredEntries() as $entry) {
             $form = $this->telling($entry);
 
             if (! $form->isRefused) {
@@ -217,11 +264,24 @@ final readonly class NetworkStatus
     }
 
     /**
+     * the site that tells the migration, or, for one the status leaves out,
+     * the site whose run takes it: a run of some extensions takes
+     * the migrations of others that they need
+     *
      * @throws LogicException when the status tells no such migration
      */
     private function registered(StatusEntry $entry): RegisteredMigration
     {
-        return new RegisteredMigration($entry, $this->telling($entry)->siteId);
+        $key    = $entry->id->key();
+        $siteId = isset($this->telling[$key])
+            ? $this->telling[$key]->siteId
+            : $this->takingSites[$key] ?? null;
+
+        if (null === $siteId) {
+            throw self::untold($entry);
+        }
+
+        return new RegisteredMigration($entry, $siteId);
     }
 
     /**
@@ -229,18 +289,21 @@ final readonly class NetworkStatus
      */
     private function telling(StatusEntry $entry): RegisteredExtension
     {
-        $key = $entry->id->key();
+        $form = $this->telling[$entry->id->key()] ?? null;
 
-        if (! isset($this->telling[$key])) {
-            throw new LogicException(
-                sprintf(
-                    'the status of the network tells no migration %s',
-                    $entry->id->label(),
-                ),
-            );
+        if (null === $form) {
+            throw self::untold($entry);
         }
 
-        return $this->telling[$key];
+        return $form;
+    }
+
+    private static function untold(StatusEntry $entry): LogicException
+    {
+        return new LogicException(sprintf(
+            'the status of the network tells no migration %s',
+            $entry->id->label(),
+        ));
     }
 
     /**
@@ -270,6 +333,7 @@ final readonly class NetworkStatus
     /**
      * each migration once on each target:
      * told by the first site that has its file,
+     * before one whose run leaves it out by one whose run takes it,
      * and one no site has the file of by the first that has a row of it
      *
      * @param list<RegisteredExtension> $forms those of one extension,
@@ -296,10 +360,14 @@ final readonly class NetworkStatus
             foreach ($form->entries as $entry) {
                 $name = $entry->id->migrationId->migrationName->value;
 
-                if ($entry->isOnDisk) {
-                    $withFile[$name] ??= [$entry, $form];
-                } else {
+                if (! $entry->isOnDisk) {
                     $gone[$name][$entry->id->key()] ??= [$entry, $form];
+
+                    continue;
+                }
+
+                if (self::isToldBy($form, $entry, $withFile[$name] ?? null)) {
+                    $withFile[$name] = [$entry, $form];
                 }
             }
         }
@@ -321,6 +389,28 @@ final readonly class NetworkStatus
         );
 
         return $told;
+    }
+
+    /**
+     * whether the site tells the migration, whose file it has, in place
+     * of the one that told it before: its run takes it
+     * where that of the other leaves it out
+     *
+     * @param array{StatusEntry, RegisteredExtension}|null $told null where
+     *                                                           none did
+     */
+    private static function isToldBy(
+        RegisteredExtension $form,
+        StatusEntry $entry,
+        ?array $told,
+    ): bool {
+        if (null === $told) {
+            return true;
+        }
+
+        [$toldEntry, $toldForm] = $told;
+
+        return $toldForm->holdsBack($toldEntry) && ! $form->holdsBack($entry);
     }
 
     /**

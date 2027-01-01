@@ -2,9 +2,11 @@
 
 `Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Adapter`
 
-runs a migration file written for another runner, unchanged
+runs a migration file written for another runner, unchanged.
 
 `interface Adapter`
+
+one that implements `MigrationWriter` as well writes the new files of its extension in the format it reads
 
 ## methods
 
@@ -21,4 +23,4 @@ parameters:
 - `$value`, `mixed`: what the file returned when it was required
 - `$file`, [`MigrationFile`](../registering/migration-file.md)
 
-returns [`Migration`](../writing/migration.md)`|`[`Batched`](../writing/batched.md)`|null`: the migration in this runner's terms, null when the value is not of the format this adapter knows
+returns [`Migration`](../writing/migration.md)`|`[`Batched`](../writing/migration-domain-batched.md)`|null`: the migration in this runner's terms, null when the value is not of the format this adapter knows

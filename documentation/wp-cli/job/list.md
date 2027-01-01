@@ -44,7 +44,7 @@ each row is one job, with these fields, then those each module adds:
 - `entry_point`, `string`: where the job came in
   - values: `admin`, `application`, `cli`, `php`, `automatic`
 - `trigger`, `string|null`: what made the core start it on its own; empty where an operator or code asked
-  - values: `new site`
+  - values: `new site`, `check`
 - `user_id`, `int`: who started it, 0 for no one
 - `user_name`, `string|null`: the name WordPress shows for who started it; empty for no one and for a user deleted since
 - `stop_cause`, `string|null`: why it stopped: `operator`, `lock held`, `failure` or `network gone`
@@ -53,7 +53,7 @@ each row is one job, with these fields, then those each module adds:
 - `start_time`, `string`: when it started, as `2026-01-31T12:00:00+00:00`
 - `activity_time`, `string`: when a step last recorded something
 - `finish_time`, `string|null`: when it finished; empty for a job that never did
-- `changed_count`, `int|null`: what the runs of the job changed, summed over its sites; empty where none of them ran
+- `changed_count`, `int|null`: what the runs of the job changed, summed over its sites; empty where none of them finished
 - `failed_count`, `int|null`: what failed in the runs, or whose undoing did
 - `refusal_count`, `int|null`: the extensions and migrations the runs refused
 

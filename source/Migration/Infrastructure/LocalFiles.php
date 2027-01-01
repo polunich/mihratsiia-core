@@ -28,6 +28,7 @@ namespace Polunich\Mihratsiia\Core\Migration\Infrastructure;
 use FilesystemIterator;
 use LogicException;
 use Override;
+use Polunich\Mihratsiia\Core\Migration\Domain\Files\FileNotCreatedException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\Files;
 use ReflectionClass;
 use ReflectionException;
@@ -76,16 +77,26 @@ final class LocalFiles implements Files
             return null;
         }
 
-        $paths  = [];
-        $prefix = rtrim($directory, '/\\') . '/';
+        $paths = [];
 
         foreach ($entries as $entry) {
             if ($entry instanceof SplFileInfo && ! $entry->isDir()) {
-                $paths[] = $prefix . $entry->getFilename();
+                $paths[] = self::path($directory, $entry->getFilename());
             }
         }
 
         return $paths;
+    }
+
+    /**
+     * PHP answers alike for a path it may not reach and one where nothing is,
+     * so a directory below one this process may not search is not found
+     */
+    #[Override]
+    public function inDirectoryIfThere(string $directory): ?array
+    {
+        return $this->inDirectory($directory)
+            ?? (is_dir($directory) ? null : []);
     }
 
     #[Override]
@@ -99,6 +110,74 @@ final class LocalFiles implements Files
         $contents = @file_get_contents($path);
 
         return false === $contents ? null : $contents;
+    }
+
+    /**
+     * makes the directory first and looks at what is there only where PHP
+     * refused: between a look and the making another process may make it
+     */
+    #[Override]
+    public function createDirectory(string $directory): bool
+    {
+        // WP_Filesystem may ask for the credentials of a server
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        if (@mkdir($directory, recursive: true)) {
+            return true;
+        }
+
+        if (is_dir($directory)) {
+            return false;
+        }
+
+        throw FileNotCreatedException::unwritable($directory);
+    }
+
+    /**
+     * the mode `x` makes the file or fails where one is at the path,
+     * in one operation; but it follows a link to a missing file
+     * and makes that file, so a link is refused first
+     */
+    #[Override]
+    public function create(
+        string $directory,
+        string $fileName,
+        string $contents,
+    ): string {
+        $path = self::path($directory, $fileName);
+
+        if (is_link($path)) {
+            throw FileNotCreatedException::pathTaken($path);
+        }
+
+        // WP_Filesystem writes over a file that is there
+        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+        // phpcs:disable WordPress.WP.AlternativeFunctions.unlink_unlink
+        $file = @fopen($path, 'x');
+
+        if (false === $file) {
+            throw file_exists($path)
+                ? FileNotCreatedException::pathTaken($path)
+                : FileNotCreatedException::unwritable($path);
+        }
+
+        $writtenLength = @fwrite($file, $contents);
+
+        fclose($file);
+
+        if (strlen($contents) !== $writtenLength) {
+            unlink($path);
+
+            throw FileNotCreatedException::unwritable($path);
+        }
+
+        // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+        // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+        // phpcs:enable WordPress.WP.AlternativeFunctions.unlink_unlink
+
+        return $path;
     }
 
     /**
@@ -141,6 +220,14 @@ final class LocalFiles implements Files
         }
 
         return $value;
+    }
+
+    /**
+     * an entry of a directory, joined to it by one separator
+     */
+    private static function path(string $directory, string $name): string
+    {
+        return rtrim($directory, '/\\') . '/' . $name;
     }
 
     /**

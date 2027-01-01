@@ -27,8 +27,8 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Paging\Page;
 
 /**
  * where the migrations of a window stand,
- * and every refusal, whatever the filter and the window:
- * what is refused is missing from the migrations
+ * and, whatever the filter and the window, every refusal
+ * and what a migrate run would apply
  *
  * @internal
  */
@@ -37,9 +37,12 @@ final readonly class StatusPage
     /**
      * @param Page<RegisteredMigration> $migrations
      * @param list<Refusal> $refusals as `Status::$refusals` tells them
+     * @param list<RegisteredMigration> $planned as `Status::plannedEntries()`
+     *                                           gives them
      */
     public function __construct(
         public Page $migrations,
         public array $refusals,
+        public array $planned,
     ) {}
 }

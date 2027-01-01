@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Registrations;
 
+use Closure;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\DistinctRegistration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\RecordedExtensions;
@@ -29,6 +30,7 @@ use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\RecordedRegistration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Registration;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Registrations;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Variant;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Dependencies\DependencyGraph;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
@@ -51,9 +53,10 @@ final class NetworkRegistrations
     /**
      * how many sites that keep a registration are read at a time,
      * as they are asked whether it stands (`Standing`):
-     * each part costs one more read of the sites it names,
-     * and the lowest site it stands on is in the first part
-     * unless as many sites below it stopped running the code since their checks
+     * as many as one read tells which of them run the code of an owner
+     * (`Presences::sitesRunning()`), so a part costs one read of their options.
+     * the lowest site it stands on is in the first part unless as many sites
+     * below it stopped running the code since their checks
      */
     public const int SITES_PER_READ = 100;
 
@@ -96,7 +99,6 @@ final class NetworkRegistrations
     public function distinct(): array
     {
         $registrations = [];
-        $keepers       = [];
         $variants      = [];
 
         foreach ($this->registrations->variants() as $variant) {
@@ -116,7 +118,6 @@ final class NetworkRegistrations
 
                 $id                  = $variant->extensionId->value;
                 $registrations[$key] = $this->ofSite($keeper)[$id];
-                $keepers[$key]       = $keeper;
             } elseif (! $this->isKeptElsewhere($variant)) {
                 continue;
             }
@@ -138,7 +139,6 @@ final class NetworkRegistrations
                 $registration,
                 $variants[$key] ?? [],
                 isset($loaded[$key]) ? $this->loaded?->siteId : null,
-                $keepers[$key] ?? null,
             );
         }
 
@@ -163,6 +163,45 @@ final class NetworkRegistrations
             return;
         }
 
+        $parts = $this->sitesInParts(
+            $variant,
+            static fn(SiteId $last): ?SiteId => self::unlessReaching(
+                $last,
+                $below,
+            ),
+        );
+
+        foreach ($parts as $read) {
+            $siteIds = array_values(array_filter(
+                $read,
+                static fn(SiteId $siteId): bool
+                    => ! self::reaches($siteId, $below),
+            ));
+
+            if ([] !== $siteIds) {
+                yield $siteIds;
+            }
+        }
+    }
+
+    /**
+     * the sites that keep the variant, lowest first, a part at a time;
+     * the site whose loaded code stands in for its record is left out,
+     * so a part may hold none
+     *
+     * @param Closure(SiteId): ?SiteId $resumeAfter the site the next part
+     *                                              begins after, by the last
+     *                                              of the one before it;
+     *                                              null to read no further
+     *
+     * @return iterable<list<SiteId>>
+     *
+     * @throws DatabaseException
+     */
+    public function sitesInParts(
+        Variant $variant,
+        Closure $resumeAfter,
+    ): iterable {
         $after = null;
 
         do {
@@ -171,24 +210,16 @@ final class NetworkRegistrations
                 $after,
                 self::SITES_PER_READ,
             );
-            $siteIds = [];
 
-            foreach ($read as $siteId) {
-                if (
-                    ! $this->isLoaded($siteId)
-                    && ! self::reaches($siteId, $below)
-                ) {
-                    $siteIds[] = $siteId;
-                }
-            }
-
-            if ([] !== $siteIds) {
-                yield $siteIds;
-            }
+            yield array_values(array_filter(
+                $read,
+                fn(SiteId $siteId): bool => ! $this->isLoaded($siteId),
+            ));
 
             // the last site of a part that is full: more may follow it
-            $after = $read[self::SITES_PER_READ - 1] ?? null;
-        } while (null !== $after && ! self::reaches($after, $below));
+            $last  = $read[self::SITES_PER_READ - 1] ?? null;
+            $after = null === $last ? null : $resumeAfter($last);
+        } while (null !== $after);
     }
 
     /**
@@ -201,7 +232,7 @@ final class NetworkRegistrations
      *
      * @throws DatabaseException
      */
-    private function keeperOf(Variant $variant): ?SiteId
+    public function keeperOf(Variant $variant): ?SiteId
     {
         // the lowest site is known without a read of the sites
         if ($this->keeps($variant->lowestSiteId, $variant)) {
@@ -243,7 +274,8 @@ final class NetworkRegistrations
     /**
      * the extensions of the given ids as a migrate run of the site
      * would take them among what the site registers:
-     * read from the registrations of the site, each with those it runs after.
+     * read from the registrations of the site, with those
+     * their migrations wait for, each with those it runs after.
      * one that runs after an extension not read of is judged without it,
      * as a run that names the one and not the other judges it
      *
@@ -257,12 +289,41 @@ final class NetworkRegistrations
         SiteId $siteId,
         array $extensionIds,
     ): SelectedExtensions {
+        $kept = $this->ofSite($siteId);
+        $part = $this->withThoseBefore($siteId, $extensionIds);
+
+        // what the migrations wait for is read whatever is selected,
+        // as a run that names their extensions takes it
+        foreach (self::neededBy($extensionIds, $kept) as $needed) {
+            if (isset($kept[$needed->value])) {
+                $part[$needed->value] = $kept[$needed->value];
+                $part += $this->withThoseBefore($siteId, [$needed]);
+            }
+        }
+
         return $this->recordedExtensions
-            ->among(
-                array_values($this->withThoseBefore($siteId, $extensionIds)),
-                $siteId,
-            )
+            ->among(array_values($part), $siteId)
             ->only($extensionIds);
+    }
+
+    /**
+     * the extensions whose migrations those of the given ones wait for,
+     * as the extensions the site registers tell
+     *
+     * @param list<ExtensionId> $extensionIds
+     * @param array<array-key, Registration> $kept
+     *
+     * @return list<ExtensionId>
+     */
+    private static function neededBy(array $extensionIds, array $kept): array
+    {
+        return DependencyGraph::of(
+            array_map(
+                static fn(Registration $registration): array
+                    => [$registration->extensionId, $registration->declarations],
+                array_values($kept),
+            ),
+        )->neededBy($extensionIds);
     }
 
     /**
@@ -423,6 +484,13 @@ final class NetworkRegistrations
     private static function reaches(SiteId $siteId, ?SiteId $bound): bool
     {
         return null !== $bound && $siteId->value >= $bound->value;
+    }
+
+    private static function unlessReaching(
+        SiteId $siteId,
+        ?SiteId $bound,
+    ): ?SiteId {
+        return self::reaches($siteId, $bound) ? null : $siteId;
     }
 
     /**

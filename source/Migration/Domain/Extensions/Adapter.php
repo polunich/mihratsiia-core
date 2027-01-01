@@ -27,7 +27,10 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Migration;
 
 /**
- * runs a migration file written for another runner, unchanged
+ * runs a migration file written for another runner, unchanged.
+ *
+ * one that implements `MigrationWriter` as well writes the new files
+ * of its extension in the format it reads
  *
  * @api
  */

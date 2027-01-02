@@ -50,6 +50,11 @@ namespace Polunich\Mihratsiia\Core\Migration\Domain;
  * `up()`, `step()`, `down()` and `isApplicable()`, and for the queries
  * that the listeners of what the call does send while it runs
  *
+ * HTML is stored as the migration gives it, whoever started the run:
+ * wordpress filters none of it by what a user may store.
+ * a migration that stores what users wrote filters that itself,
+ * as by `wp_kses_post()`
+ *
  * @api
  */
 interface Migration

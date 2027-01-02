@@ -344,6 +344,7 @@ final readonly class RunHistory
         $report = $work($run);
 
         $this->finish($run, $report);
+
         $this->eventBus->publish(
             new RunFinished($id, $kind, $report),
         );

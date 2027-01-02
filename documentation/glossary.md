@@ -10,6 +10,8 @@ what the code of a plugin or a theme changes in the data, and what is known of e
 - **reversible migration**: a migration that a rollback can undo, whole by its `down()` or in steps by its `stepDown()`.
 - **batched migration**: a migration applied or undone in steps, which a time limit may stop between two of them and a later run resumes.
 - **automatic migration**: the work of a site that applies the migrations of an extension with no operator asking for it, where the code of the extension switched it on.
+- **seen code**: the code whose automatic migrations a site has seen to, kept by its fingerprint, so that a request of the same code looks no further.
+- **fingerprint**: the digest of the facts a process read, as of the code of a site, by which a later one tells whether any of them has changed.
 - **manual migration**: a migration that a run which starts by itself passes over and leaves to an operator, as one that takes long.
 - **removed migration**: a migration that its extension no longer ships and declares removed, with the version that removed it.
 - **dependency**: a migration that another one needs applied before it, mostly one of another extension, as the code of either extension declares.
@@ -52,7 +54,7 @@ the work asked of one site or of many, and how it goes on.
 - **migration counts**: how many migrations the runs of a job changed, failed and refused, on one site or over all of them.
 - **step**: the part of a job that one call performs: the work of one site.
 - **entry point**: where work was asked from, as a signed-in session of a browser, WP-CLI or the code of a plugin.
-- **trigger**: what made the core start a job by itself: a new site, or the check a site makes by itself.
+- **trigger**: what made the core start a job by itself: a new site, or a page load that brought code the site had not seen to.
 - **lock**: what one process holds while it changes the ledger or runs seeds, so that no other does either at the same time.
 
 ## seeds

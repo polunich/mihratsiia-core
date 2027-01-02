@@ -55,10 +55,11 @@ final readonly class MigrateCallCodec implements CallCodec
     public function encodeCall(Call $call): array
     {
         return [
-            'selection' => Shapes::encodeSelection($call->selection),
-            'limits'    => Members::encodeLimits($call->limits),
-            'origin'    => Members::encodeOrigin($call->origin),
-            'jobId'     => $call->jobId->value,
+            'selection'     => Shapes::encodeSelection($call->selection),
+            'limits'        => Members::encodeLimits($call->limits),
+            'origin'        => Members::encodeOrigin($call->origin),
+            'jobId'         => $call->jobId->value,
+            'leavesBatched' => $call->leavesBatched,
         ];
     }
 
@@ -70,6 +71,12 @@ final readonly class MigrateCallCodec implements CallCodec
             Members::decodeLimits($fields['limits'] ?? null),
             Members::decodeOrigin($fields['origin'] ?? null),
             Members::jobId($fields, 'jobId'),
+            // absent in a call that version 1.0.0-rc.3 of the core sends,
+            // whose run takes the batched migrations
+            leavesBatched: Members::nullableBoolean(
+                $fields,
+                'leavesBatched',
+            ) ?? false,
         );
     }
 

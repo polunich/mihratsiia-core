@@ -24,12 +24,12 @@ namespace Polunich\Mihratsiia\Core\Ledger\Application\Status;
 
 use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\FindEarlyDependents;
 use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
-use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\RunWalk;
-use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Application\Refusals\HeldBackKinds;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\RunWalk;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\RecordedRows;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\RunScope;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\Selection;
@@ -42,7 +42,6 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableExtension
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
-use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Trigger;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 
@@ -78,10 +77,8 @@ final readonly class ReadStatus
     ) {}
 
     /**
-     * @param Trigger|null $trigger what makes the supposed run start
-     *                              where nobody asks for it:
-     *                              it takes nothing of what it leaves
-     *                              to an operator
+     * @param RunScope|null $scope that of the supposed run,
+     *                             null where an operator would start it
      *
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly, or extensions run
@@ -92,12 +89,12 @@ final readonly class ReadStatus
      */
     public function __invoke(
         Selection $selection,
-        ?Trigger $trigger = null,
+        ?RunScope $scope = null,
     ): Status {
         return $this->among(
             $selection,
             $this->refusedExtensions->among($selection->extensions),
-            $trigger,
+            $scope,
         );
     }
 
@@ -108,7 +105,7 @@ final readonly class ReadStatus
      * @param SelectedExtensions $extensions the extensions of the selection,
      *                                       as `RefusedExtensions::among()`
      *                                       gives them
-     * @param Trigger|null $trigger as `__invoke()` takes it
+     * @param RunScope|null $scope as `__invoke()` takes it
      *
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly
@@ -119,7 +116,7 @@ final readonly class ReadStatus
     public function among(
         Selection $selection,
         SelectedExtensions $extensions,
-        ?Trigger $trigger = null,
+        ?RunScope $scope = null,
     ): Status {
         $rows = new KnownRows(
             new RecordedRows($this->entries, $extensions->declared),
@@ -137,7 +134,7 @@ final readonly class ReadStatus
             $extensions,
             $rows,
             $targets,
-            LeftToOperator::byRunOf($trigger),
+            $scope ?? RunScope::whole(),
         );
         $entries = [];
 

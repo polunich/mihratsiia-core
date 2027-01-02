@@ -20,8 +20,9 @@
 
 declare(strict_types=1);
 
-namespace Polunich\Mihratsiia\Core\Ledger\Application\Dependencies;
+namespace Polunich\Mihratsiia\Core\Ledger\Application\Walk;
 
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\Conditions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
@@ -37,7 +38,7 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
  *
  * @internal
  */
-interface WalkedRun
+interface WalkedRun extends Conditions
 {
     /**
      * the extension is reached on the target,
@@ -60,17 +61,4 @@ interface WalkedRun
      * @throws ListenerFailedException when a listener of an event throws
      */
     public function take(MigrationFile $file, Target $target): ?Result;
-
-    /**
-     * whether the migration would be skipped if it were taken now
-     *
-     * @throws DatabaseException
-     * @throws InvalidExtensionException when the code registers
-     *                                   an extension wrongly
-     * @throws ListenerFailedException when a listener of an event throws
-     */
-    public function hasUnmetCondition(
-        MigrationFile $file,
-        Target $target,
-    ): bool;
 }

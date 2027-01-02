@@ -32,7 +32,9 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
  * the one the process serves where the target is above the sites.
  * code that visits other sites may leave the process at one of them,
  * as where it throws in between: the switch ends with the call,
- * so the call after it does not write to the tables of that site
+ * so the call after it does not write to the tables of that site.
+ * it is kept apart from the request (`CallIsolation`) at that site,
+ * as each site has a language of its own
  *
  * @internal
  */
@@ -41,6 +43,7 @@ final readonly class CallAtTarget
     public function __construct(
         private QueryGuard $queryGuard,
         private Sites $sites,
+        private CallIsolation $isolation,
     ) {}
 
     /**
@@ -57,9 +60,10 @@ final readonly class CallAtTarget
     public function __invoke(Target $target, callable $call): mixed
     {
         $guarded = fn(): mixed => $this->queryGuard->run($call);
+        $apart   = fn(): mixed => $this->isolation->run($guarded);
 
         return $target->isSite()
-            ? $this->sites->switchTo($target->siteId, $guarded)
-            : $this->sites->switchBack($guarded);
+            ? $this->sites->switchTo($target->siteId, $apart)
+            : $this->sites->switchBack($apart);
     }
 }

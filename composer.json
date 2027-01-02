@@ -8,8 +8,8 @@
     },
     "autoload": {
         "files": [
-            "bootstrap-functions-1.0.0-rc.3.php",
-            "bootstrap-1.0.0-rc.3.php"
+            "bootstrap-functions-1.0.0-rc.4.php",
+            "bootstrap-1.0.0-rc.4.php"
         ]
     }
 }

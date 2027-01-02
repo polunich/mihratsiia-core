@@ -50,6 +50,15 @@ interface Files
     public function inDirectoryIfThere(string $directory): ?array;
 
     /**
+     * every entry directly in the directory, a file or not:
+     * to tell them apart would take a look at each one
+     *
+     * @return list<string>|null the path of each, as `inDirectory()` gives it;
+     *                           null where no directory can be read at the path
+     */
+    public function entriesOfDirectory(string $directory): ?array;
+
+    /**
      * the bytes of the file as they are, null where no file can be read
      * at the path
      */
@@ -82,7 +91,10 @@ interface Files
     ): string;
 
     /**
-     * what the file returns when PHP requires it. a file that declared
+     * what the file returns when PHP requires it,
+     * as its contents are at that moment (`contents()`),
+     * whatever PHP keeps compiled of it, unless the server forbids
+     * to have it compiled anew. a file that declared
      * a named class, interface, trait, enum or function when it was first
      * required is not required again in this process: what it returned,
      * or what it threw, is given again, since a second require would declare

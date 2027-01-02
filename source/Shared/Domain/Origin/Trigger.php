@@ -37,7 +37,7 @@ enum Trigger: string
     case NewSite = 'new site';
 
     /**
-     * the check a site makes of its own code, which found something to do
+     * a page load that brought code the site had not seen to
      */
-    case Check = 'check';
+    case PageLoad = 'page load';
 }

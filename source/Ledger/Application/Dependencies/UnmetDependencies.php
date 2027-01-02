@@ -57,9 +57,9 @@ final readonly class UnmetDependencies
 {
     /**
      * @param NetworkId $networkId the network of the run
-     * @param WalkedRun|null $asked the run that tells whether a needed
-     *                              migration would be skipped (`asking()`),
-     *                              null while it may still take it
+     * @param Conditions|null $conditions those of the needed migrations
+     *                                    (`asking()`), null while the run
+     *                                    may still take one
      */
     public function __construct(
         private SelectedExtensions $extensions,
@@ -68,7 +68,7 @@ final readonly class UnmetDependencies
         private Entries $entries,
         private UnappliedRemovals $unappliedRemovals,
         private NetworkId $networkId,
-        private ?WalkedRun $asked = null,
+        private ?Conditions $conditions = null,
     ) {}
 
     /**
@@ -76,7 +76,7 @@ final readonly class UnmetDependencies
      * a needed migration that is left is asked whether it would be skipped,
      * as one that never runs holds nothing back
      */
-    public function asking(WalkedRun $run): self
+    public function asking(Conditions $conditions): self
     {
         return new self(
             $this->extensions,
@@ -85,7 +85,7 @@ final readonly class UnmetDependencies
             $this->entries,
             $this->unappliedRemovals,
             $this->networkId,
-            $run,
+            $conditions,
         );
     }
 
@@ -282,7 +282,7 @@ final readonly class UnmetDependencies
 
         if (
             Result::Skipped === $result
-            || true === $this->asked?->hasUnmetCondition($file, $place)
+            || true === $this->conditions?->hasUnmetCondition($file, $place)
         ) {
             return self::unmetWhereRequired(
                 $dependency,
@@ -447,7 +447,7 @@ final readonly class UnmetDependencies
         }
 
         return $this->rows->status($file, $place)->isConsidered()
-            && true !== $this->asked?->hasUnmetCondition($file, $place);
+            && true !== $this->conditions?->hasUnmetCondition($file, $place);
     }
 
     /**

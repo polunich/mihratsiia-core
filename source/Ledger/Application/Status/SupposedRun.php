@@ -24,7 +24,7 @@ namespace Polunich\Mihratsiia\Core\Ledger\Application\Status;
 
 use Override;
 use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
-use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\WalkedRun;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\WalkedRun;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntry;

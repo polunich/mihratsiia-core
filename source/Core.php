@@ -223,6 +223,7 @@ final class Core
     /**
      * drops every table of the core, with what the ledger keeps
      * of each extension in every network of the installation,
+     * and removes the option `mihratsiia_seen_code` of each site,
      * as the plugin that calls it is deleted: from its `uninstall.php`,
      * which wordpress runs before it deletes the files.
      * the tables are kept

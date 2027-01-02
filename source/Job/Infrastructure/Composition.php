@@ -60,7 +60,7 @@ final readonly class Composition
      * a release that changes a table raises it, with the upgrade that takes
      * the tables of the version before to it (`Schema`)
      */
-    private const int SCHEMA_VERSION = 1;
+    private const int SCHEMA_VERSION = 2;
 
     /**
      * the lowest version of the core that may use the tables at this version;
@@ -68,7 +68,7 @@ final readonly class Composition
      * to the major version that brings the upgrade (`Schema`),
      * the first pre-release of it where one came before
      */
-    private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.1';
+    private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.4';
 
     public Schema $schema;
 
@@ -119,6 +119,7 @@ final readonly class Composition
             self::SCHEMA_VERSION,
             self::COMPATIBLE_CORE_VERSION,
             [WpdbJobs::table($connection), WpdbJobSites::table($connection)],
+            [2 => WpdbJobs::renameTriggerOfPageLoad(...)],
         );
         $this->kinds            = new Kinds();
         $this->parameters       = new StoredParameters($site->fields);

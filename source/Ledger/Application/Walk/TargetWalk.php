@@ -20,8 +20,10 @@
 
 declare(strict_types=1);
 
-namespace Polunich\Mihratsiia\Core\Ledger\Application\Dependencies;
+namespace Polunich\Mihratsiia\Core\Ledger\Application\Walk;
 
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\UnmetDependencies;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Dependencies\UnmetDependency;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Outcomes\Result;
@@ -42,6 +44,8 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
  * after a round that took nothing the run order gives way
  * where it alone holds a needed migration back:
  * that one is taken, with those before it in its extension, and no more.
+ * an extension stops before a batched migration that the run leaves
+ * (`TakenMigrations::stopBefore()`) as it does at one that waits.
  * a failed migration stops its extension
  * and those that run after it for good
  *
@@ -75,6 +79,13 @@ final class TargetWalk
     private array $followers = [];
 
     /**
+     * @var array<array-key, ExtensionId> by id, the extensions whose next
+     *                                    migration is a batched one
+     *                                    that the run leaves
+     */
+    private array $leftBatched = [];
+
+    /**
      * @param array<array-key, Extension> $extensions by id, in run order,
      *                                                those the run takes
      *                                                on the target
@@ -98,6 +109,7 @@ final class TargetWalk
         private readonly array $files,
         private array $stopped,
         private readonly array $left,
+        private readonly TakenMigrations $takenMigrations,
     ) {}
 
     /**
@@ -157,6 +169,16 @@ final class TargetWalk
     }
 
     /**
+     * the extensions whose next migration is a batched one that the run left
+     *
+     * @return array<array-key, ExtensionId> by id
+     */
+    public function leftBatched(): array
+    {
+        return $this->leftBatched;
+    }
+
+    /**
      * what the next migration of each extension waits for
      *
      * @return list<UnmetDependency> in run order
@@ -195,9 +217,10 @@ final class TargetWalk
      */
     private function takeRound(): WalkProgress
     {
-        $progress        = WalkProgress::Stalled;
-        $this->waiting   = [];
-        $this->followers = [];
+        $progress          = WalkProgress::Stalled;
+        $this->waiting     = [];
+        $this->followers   = [];
+        $this->leftBatched = [];
 
         foreach ($this->extensions as $id => $extension) {
             if ($this->isStopped($extension)) {
@@ -233,7 +256,8 @@ final class TargetWalk
     }
 
     /**
-     * takes the migrations of the extension up to one that waits or fails
+     * takes the migrations of the extension up to one that waits, fails
+     * or is left
      *
      * @throws DatabaseException
      * @throws InvalidExtensionException
@@ -246,6 +270,12 @@ final class TargetWalk
         $this->begin($extension);
 
         while ($this->mayBeTaken($extension->id)) {
+            if ($this->stopsBeforeNext($extension->id)) {
+                $this->leftBatched[$extension->id->value] = $extension->id;
+
+                return $progress;
+            }
+
             $unmet = $this->unmet($extension->id);
 
             if (null !== $unmet) {
@@ -315,7 +345,11 @@ final class TargetWalk
         $chain = array_values($this->chain($unmet));
         $last  = $chain[count($chain) - 1] ?? null;
 
-        if (null === $last || null !== $this->unmet($last)) {
+        if (
+            null === $last
+            || $this->stopsBeforeNext($last)
+            || null !== $this->unmet($last)
+        ) {
             return null;
         }
 
@@ -398,6 +432,22 @@ final class TargetWalk
         }
 
         return $unmet;
+    }
+
+    /**
+     * whether the next migration of the extension is a batched one
+     * that the run leaves
+     *
+     * @throws DatabaseException
+     * @throws InvalidExtensionException
+     * @throws ListenerFailedException
+     */
+    private function stopsBeforeNext(ExtensionId $extensionId): bool
+    {
+        $file = $this->next($extensionId);
+
+        return null !== $file
+            && $this->takenMigrations->stopBefore($file, $this->target);
     }
 
     /**
@@ -488,13 +538,15 @@ final class TargetWalk
 
     /**
      * whether the extensions that run after the given one wait:
-     * it has a migration left above the target, waits or is held back itself
+     * it has a migration left on the target or above it,
+     * waits or is held back itself
      */
     private function holdsBack(ExtensionId $extensionId): bool
     {
         $id = $extensionId->value;
 
         return isset($this->left[$id])
+            || isset($this->leftBatched[$id])
             || isset($this->waiting[$id])
             || isset($this->followers[$id]);
     }

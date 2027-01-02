@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "mihratsiia",
-        "version": "1.0.0-rc.3"
+        "version": "1.0.0-rc.4"
     },
     "servers": [
         {
@@ -17369,7 +17369,7 @@
                                 ],
                                 "enum": [
                                     "new site",
-                                    "check",
+                                    "page load",
                                     null
                                 ]
                             },
@@ -21759,7 +21759,7 @@
                                 ],
                                 "enum": [
                                     "new site",
-                                    "check",
+                                    "page load",
                                     null
                                 ]
                             },

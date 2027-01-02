@@ -36,7 +36,7 @@
         },
         {
           "name": "mihratsiia_migration_runs",
-          "description": "the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core itself, as a site is created or checks itself), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach",
+          "description": "the history of runs: each migrate, repair, rollback, hand-over or forget run, with the job it belongs to, its site and the network of it, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core itself, for a new site or on a page load that brought code the site had not seen to), who started it, the run it undid, its state, how many migrations it changed, failed or refused and what it came to, whether a time limit stopped it, what it refused and why, and when it started and finished; a refusal may name the address of a site the run could not reach",
           "personalData": "the user id of whoever started the run, and the UUID of the application password that authenticated the request",
           "retention": "a run is removed with its job, which an operator deletes by hand; a job stays while a row of the ledger names a run of it, while a rollback of a job that stays undid a run of it, and while a run of it is the latest of the installation, whose id the next run follows"
         },
@@ -60,7 +60,7 @@
         },
         {
           "name": "mihratsiia_jobs",
-          "description": "the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core itself, as a site is created or checks itself), who started it, its state, why it stopped, and when it started and finished",
+          "description": "the jobs, each a task over the sites of one network: its kind, that network, the sites it covers, where it was started from (the REST API, by a signed-in session or an application password, WP-CLI, the code of a plugin or a theme, or the core itself, for a new site or on a page load that brought code the site had not seen to), who started it, its state, why it stopped, and when it started and finished",
           "personalData": "the user id of whoever started the job, and the UUID of the application password that authenticated the request",
           "retention": "a job is removed with its sites, its runs and their outcomes, and the outcomes and the refusals of its seeds, as an operator deletes it through the REST API, with `wp mihratsiia job delete` or from the code of a plugin or a theme; no job is removed by itself"
         },
@@ -109,9 +109,18 @@
       "name": "error-log",
       "title": "the error log",
       "text": [
-        "the core writes to the error log of PHP the failure behind an answer of the REST API with a status of 500 or above, and what fails where no caller is told: removing the rows of a deleted site, anonymizing the jobs or the runs of a deleted user, the migrate run of a new site, the automatic check and the automatic migrate run of a site, marking a check stale as the plugins or the theme change, a call between the sites, a check of Site Health, releasing a lock and undoing a failed write; and, as a plugin that bundles the core is deleted, that `MIHRATSIIA_ALLOW_UNINSTALL` is defined as anything but `true`.",
+        "the core writes to the error log of PHP the failure behind an answer of the REST API with a status of 500 or above, and what fails where no caller is told: removing the rows of a deleted site, anonymizing the jobs or the runs of a deleted user, the migrate run of a new site, the automatic check and the automatic migrate run of a site, forgetting the code a site has seen to as a run finishes there, marking a check stale as the plugins or the theme change, a call between the sites, a check of Site Health, releasing a lock and undoing a failed write; that OPcache may run the migration files of the release before, where `opcache.restrict_api` forbids the site to reset them; and, as a plugin that bundles the core is deleted, that `MIHRATSIIA_ALLOW_UNINSTALL` is defined as anything but `true`.",
         "a line names by its id the site or the user it is about, where it is about one, and holds the exception of a failure: its class, its message, its file and line, and the stack of calls. where the setting of PHP `zend.exception_ignore_args` is off, as in the development settings of PHP and where no `php.ini` sets it, the stack holds the arguments of each call, which may be personal data.",
         "the core neither rotates nor removes the log. where it goes is the setting of PHP `error_log`, which WordPress points at `debug.log` in the content directory, `WP_CONTENT_DIR`, where `WP_DEBUG` is on and `WP_DEBUG_LOG` is `true`, or at the path `WP_DEBUG_LOG` holds; who may read it and how long it is kept are settings of the server."
+      ],
+      "tables": []
+    },
+    {
+      "name": "option",
+      "title": "the option of a site",
+      "text": [
+        "a site that applies the migrations of an extension by itself (`Extension::withAutomaticMigration()`) keeps the option `mihratsiia_seen_code`: fingerprints of the code it has seen to, six at most, and when it saw to each, so that a request of the same code looks no further. WordPress loads it with the other options of the site. it holds no personal data.",
+        "a fingerprint counts for an hour. the option is removed as a run finishes on the site, unless the site started that run by itself for code it had not seen to. as the core is uninstalled, it is removed from every site, with the tables."
       ],
       "tables": []
     },
@@ -119,7 +128,7 @@
       "name": "nothing-else",
       "title": "nothing else",
       "text": [
-        "the core keeps no option, transient, metadata, entry of the object cache, file or cookie of its own: what it stores is in its tables and in the error log, but for one event among those WordPress keeps for WP-Cron on each site, `mihratsiia_migration_check_site`, by which the site checks itself once an hour and applies the migrations of the extensions that ask for it (`Extension::withAutomaticMigration()`). the event is single, and the core schedules the next as it fires: once no plugin or theme of the site bundles the core, WordPress removes the last one as it fires. the filter `mihratsiia_migration_checks_site_automatically` returning false keeps it from being scheduled."
+        "the core keeps no transient, metadata, entry of the object cache, event of WP-Cron, file or cookie of its own: what it stores is in its tables, in the option above and in the error log."
       ],
       "tables": []
     }
@@ -127,8 +136,8 @@
   "modules": [
     {
       "name": "platform/job",
-      "version": 1,
-      "compatibleCoreVersion": "1.0.0-rc.1",
+      "version": 2,
+      "compatibleCoreVersion": "1.0.0-rc.4",
       "tables": [
         {
           "name": "mihratsiia_jobs",
@@ -142,8 +151,8 @@
     },
     {
       "name": "migration/ledger",
-      "version": 6,
-      "compatibleCoreVersion": "1.0.0-rc.3",
+      "version": 7,
+      "compatibleCoreVersion": "1.0.0-rc.4",
       "tables": [
         {
           "name": "mihratsiia_migration_runs",

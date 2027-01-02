@@ -32,7 +32,8 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Query\Filter;
 
 /**
  * the parameters of a migrate job as its row keeps them:
- * the extensions, the limits and whether its sites are called again
+ * the extensions, the limits, whether its sites are called again
+ * and whether it leaves the batched migrations
  *
  * @implements ParametersCodec<MigrateParameters>
  */
@@ -61,6 +62,7 @@ final readonly class MigrateParametersCodec implements ParametersCodec
                 $parameters->limits,
             ),
             'callsSitesAgain' => $parameters->callsSitesAgain,
+            'leavesBatched'   => $parameters->leavesBatched,
         ];
     }
 
@@ -77,6 +79,11 @@ final readonly class MigrateParametersCodec implements ParametersCodec
             StoredMembers::limitsOf($stored['limits'] ?? null),
             callsSitesAgain: StoredMembers::boolean(
                 $stored['callsSitesAgain'] ?? null,
+            ),
+            // absent in a job that version 1.0.0-rc.3 of the core kept,
+            // whose run takes the batched migrations
+            leavesBatched: StoredMembers::boolean(
+                $stored['leavesBatched'] ?? false,
             ),
         );
     }

@@ -49,7 +49,10 @@ final readonly class RenewCheck
     ) {}
 
     /**
-     * checks the site, whatever its last check kept
+     * checks the site where its plugins or its theme changed since its last
+     * check, or its code registers something else than that check kept
+     * (`ReadChangedSite`). a process that does not carry the whole code
+     * of the site leaves it: its check would be kept nowhere
      *
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly, or extensions run
@@ -60,36 +63,13 @@ final readonly class RenewCheck
      */
     public function __invoke(): void
     {
-        if ($this->summaries->isCreated()) {
+        if (
+            $this->summaries->isCreated()
+            && $this->loadedCode->isWhole()
+            && $this->hasSiteChanged()
+        ) {
             ($this->check)();
         }
-    }
-
-    /**
-     * checks the site where its plugins or its theme changed since its last
-     * check, or its code registers something else than that check kept
-     * (`ReadChangedSite`). a process that does not carry the whole code
-     * of the site leaves it: its check would be kept nowhere
-     *
-     * @return bool whether it was checked
-     *
-     * @throws InvalidExtensionException
-     * @throws ListenerFailedException
-     * @throws DatabaseException
-     */
-    public function ofChangedSite(): bool
-    {
-        if (
-            ! $this->summaries->isCreated()
-            || ! $this->loadedCode->isWhole()
-            || ! $this->hasSiteChanged()
-        ) {
-            return false;
-        }
-
-        ($this->check)();
-
-        return true;
     }
 
     /**

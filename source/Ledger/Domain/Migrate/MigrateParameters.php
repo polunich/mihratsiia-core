@@ -51,12 +51,16 @@ final readonly class MigrateParameters implements Parameters
      * @param bool $callsSitesAgain whether a site whose migrate run stopped
      *                              at its time limit is called again,
      *                              as long as its runs move the work on
+     * @param bool $leavesBatched whether an extension stops
+     *                            before its first batched migration
+     *                            (`RunScope`)
      */
     public function __construct(
         public ?Filter $siteFilter = null,
         public ?array $extensions = null,
         public Limits $limits = new Limits(),
         public bool $callsSitesAgain = true,
+        public bool $leavesBatched = false,
     ) {}
 
     #[Override]
@@ -77,15 +81,26 @@ final readonly class MigrateParameters implements Parameters
             $this->limits->narrowedTo($budget),
             $origin,
             $jobId,
+            leavesBatched: $this->leavesBatched,
         );
     }
 
     /**
-     * what the job takes as it serves the site
+     * where the job takes migrations as it serves the site
      */
     public function selection(SiteId $siteId): Selection
     {
         return Selection::networkAndSite($siteId)
             ->withExtensions($this->extensions);
+    }
+
+    /**
+     * which of the outstanding migrations the job takes there
+     *
+     * @param Origin $origin that of the job
+     */
+    public function scope(Origin $origin): RunScope
+    {
+        return RunScope::of($origin, leavesBatched: $this->leavesBatched);
     }
 }

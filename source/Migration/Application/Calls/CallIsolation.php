@@ -20,27 +20,26 @@
 
 declare(strict_types=1);
 
-namespace Polunich\Mihratsiia\Core\Ledger\Application\Dependencies;
+namespace Polunich\Mihratsiia\Core\Migration\Application\Calls;
 
 /**
- * how far a part of the walk over a target got
+ * keeps a call of code apart from the request that makes it,
+ * so that what the code stores depends on neither its user nor its language:
+ * HTML is stored as the code gives it, whatever the user may store,
+ * and a text is translated to the language of the current site
  *
  * @internal
  */
-enum WalkProgress
+interface CallIsolation
 {
     /**
-     * nothing was left that it may take
+     * @template T
+     *
+     * @param callable(): T $call
+     *
+     * @param-immediately-invoked-callable $call
+     *
+     * @return T
      */
-    case Stalled;
-
-    /**
-     * it took a migration, a failed one included
-     */
-    case Advanced;
-
-    /**
-     * the time of the run was over
-     */
-    case OutOfTime;
+    public function run(callable $call): mixed;
 }

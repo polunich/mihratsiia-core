@@ -113,6 +113,18 @@ final readonly class InstallationLock
     }
 
     /**
+     * whether a process holds the lock of the installation at this moment:
+     * one of another network, where this one holds the lock of its network
+     * and not that of the installation
+     *
+     * @throws LockUnavailableException when the lock cannot be asked about
+     */
+    public function isHeld(): bool
+    {
+        return null !== $this->lock->holder();
+    }
+
+    /**
      * the network of the process among them where it is gone as well,
      * since the work writes what that network keeps
      *

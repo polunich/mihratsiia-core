@@ -23,99 +23,152 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks;
 
 use Closure;
-use Polunich\Mihratsiia\Core\Job\Application\Perform\StartAndPerform;
-use Polunich\Mihratsiia\Core\Job\Domain\Kinds\ParametersTooLargeException;
-use Polunich\Mihratsiia\Core\Job\Domain\Sites\Step;
-use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareAutomaticRun;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateReport;
+use Polunich\Mihratsiia\Core\Ledger\Application\AutomaticMigration\MigrateUnseenCode;
+use Polunich\Mihratsiia\Core\Ledger\Application\AutomaticMigration\ReadUnseenCode;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\Fingerprint;
+use Polunich\Mihratsiia\Core\Migration\Application\Calls\CallIsolation;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Explained;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
-use Polunich\Mihratsiia\Core\Shared\Domain\Lock\Lock;
-use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
-use Polunich\Mihratsiia\Core\Shared\Domain\Origin\EntryPoint;
-use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Origin;
-use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Trigger;
+use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
+use Polunich\Mihratsiia\Core\Vendor\Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
- * applies the migrations of the extensions that migrate automatically
- * (`Extension::withAutomaticMigration()`) on this process's own site
- * and above it, with no operator asking for it (`PrepareAutomaticRun`).
- * the run is a job of the one site with the origin `automatic`, performed
- * within the limits of the process, which calls the site once
+ * applies what migrates automatically on the first web request
+ * that brings code its site has not seen to (`MigrateUnseenCode`),
+ * before the request does anything else with that code:
+ * a page over tables of the release before would fail.
+ * the request waits for it, within its limits, but for a batched migration:
+ * only a page of the admin that an administrator opened waits for those.
+ * a request to the REST API of the core applies nothing of itself:
+ * it carries the command of an operator, or serves the run of one.
+ * a failure is logged, and the request goes on
  */
 final readonly class MigrateSiteAutomatically
 {
     /**
-     * @param Closure(): Lock $networkLock
-     * @param Closure(): PrepareAutomaticRun $prepareAutomaticRun
-     * @param Closure(): StartAndPerform $startAndPerform
+     * @param Closure(): bool $isRequestToCore whether the request is one
+     *                                         to the REST API of the core
+     * @param Closure(): ReadUnseenCode $readUnseenCode
+     * @param Closure(): MigrateUnseenCode $migrateUnseenCode
+     * @param Closure(): CallIsolation $callIsolation
      * @param Closure(): Limits $limits the limits of this process
+     * @param SiteId $siteId the site of this process, which the log names
      */
     public function __construct(
-        private Closure $networkLock,
-        private Closure $prepareAutomaticRun,
-        private Closure $startAndPerform,
+        private Closure $isRequestToCore,
+        private Closure $readUnseenCode,
+        private Closure $migrateUnseenCode,
+        private Closure $callIsolation,
         private Closure $limits,
+        private SiteId $siteId,
+        private LoggerInterface $logger,
     ) {}
 
     /**
-     * takes the lock before anything is prepared:
-     * a run started while another process holds it would fail,
-     * and its job would stay in the history
-     *
-     * @return MigrateReport|null what the run came to; null where there was
-     *                            nothing to apply, another process held
-     *                            the lock, or the run could not be made,
-     *                            as its job tells
-     *
-     * @throws Explained
-     * @throws ParametersTooLargeException
-     * @throws DatabaseException
-     * @throws LockUnavailableException
-     * @throws ListenerFailedException
+     * the first listener of `wp_loaded`: by then the plugins and the theme
+     * have registered what a migration may use, as the types of posts,
+     * and no request has been answered yet
      */
-    public function __invoke(): ?MigrateReport
+    public function boot(): void
     {
-        try {
-            $lock = ($this->networkLock)()->take();
-        } catch (LockHeldException) {
-            // the next event applies what the other process leaves
-            return null;
+        add_action('wp_loaded', [$this, 'migrate'], PHP_INT_MIN);
+    }
+
+    public function migrate(): void
+    {
+        if (($this->isRequestToCore)()) {
+            return;
         }
 
-        return $lock->run(fn(): ?MigrateReport => $this->migrate());
+        $leavesBatched = ! self::isPageOfAdministrator();
+
+        try {
+            $code = ($this->readUnseenCode)()($leavesBatched);
+
+            if (null !== $code) {
+                $this->migrateApart($code, leavesBatched: $leavesBatched);
+            }
+        } catch (Throwable $exception) {
+            $this->logger->error(
+                'the automatic migrate run of site {siteId} failed',
+                ['siteId' => $this->siteId->value, 'exception' => $exception],
+            );
+        }
     }
 
     /**
+     * keeps the run and the request apart: what a migration prints
+     * does not reach the page, and a migration finds nobody signed in,
+     * as under WP-CLI, so what it stores does not depend on whose request
+     * came first
+     *
+     * @throws InvalidExtensionException
      * @throws Explained
-     * @throws ParametersTooLargeException
      * @throws DatabaseException
      * @throws LockUnavailableException
      * @throws ListenerFailedException
      */
-    private function migrate(): ?MigrateReport
+    private function migrateApart(Fingerprint $code, bool $leavesBatched): void
     {
-        $limits     = ($this->limits)();
-        $parameters = ($this->prepareAutomaticRun)()($limits);
+        $bufferCount = ob_get_level();
 
-        if (null === $parameters) {
-            return null;
+        // `exit` and a fatal error flush the buffer, which then gives nothing
+        ob_start(static fn(): string => '');
+
+        try {
+            // begins before the user changes: with nobody signed in wordpress
+            // takes the locale of the site for the one in use,
+            // though the texts it loaded are in that of the user,
+            // and would switch to none
+            ($this->callIsolation)()->run(
+                fn() => $this->migrateForNobody(
+                    $code,
+                    leavesBatched: $leavesBatched,
+                ),
+            );
+        } finally {
+            // a migration may leave buffers of its own open
+            for ($level = ob_get_level(); $level > $bufferCount; --$level) {
+                ob_end_clean();
+            }
         }
+    }
 
-        $answer = null;
+    /**
+     * @throws InvalidExtensionException
+     * @throws Explained
+     * @throws DatabaseException
+     * @throws LockUnavailableException
+     * @throws ListenerFailedException
+     */
+    private function migrateForNobody(
+        Fingerprint $code,
+        bool $leavesBatched,
+    ): void {
+        $userId = get_current_user_id();
 
-        ($this->startAndPerform)()(
-            $parameters,
-            new Origin(EntryPoint::Automatic, trigger: Trigger::Check),
-            $limits,
-            static function (Step $step) use (&$answer): void {
-                $answer = $step->answer;
-            },
-        );
+        wp_set_current_user(0);
 
-        return $answer instanceof MigrateReport ? $answer : null;
+        try {
+            ($this->migrateUnseenCode)()(
+                $code,
+                $leavesBatched,
+                $this->limits,
+            );
+        } finally {
+            wp_set_current_user($userId);
+        }
+    }
+
+    private static function isPageOfAdministrator(): bool
+    {
+        return is_admin()
+            && ! wp_doing_ajax()
+            && current_user_can('manage_options');
     }
 }

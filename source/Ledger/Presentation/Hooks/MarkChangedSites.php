@@ -37,9 +37,6 @@ use Throwable;
  * or completes an update of any:
  * the network then tells the counts of the site as old
  * before any process of the site runs.
- * the event that checks the current site becomes due (`CheckSchedule`),
- * in a process that loads the code anew;
- * that of any other site keeps its hour.
  * it checks nothing itself, and creates no table. a failure is logged,
  * and the change goes on
  */
@@ -63,7 +60,6 @@ final readonly class MarkChangedSites
     public function __construct(
         private array $siteActions,
         private array $networkActions,
-        private CheckSchedule $schedule,
         private Closure $summaries,
         private Closure $networks,
         private LoggerInterface $logger,
@@ -90,8 +86,6 @@ final readonly class MarkChangedSites
     {
         $siteId = get_current_blog_id();
 
-        $this->schedule->makeDue();
-
         try {
             ($this->summaries)()->markChanged(new SiteId($siteId));
         } catch (Throwable $exception) {
@@ -109,8 +103,6 @@ final readonly class MarkChangedSites
     public function markEverySite(mixed ...$arguments): void
     {
         $networkId = array_pop($arguments);
-
-        $this->schedule->makeDue();
 
         try {
             ($this->summaries)()->markEveryChanged(self::networkId($networkId));
@@ -138,8 +130,6 @@ final readonly class MarkChangedSites
         if ('plugin' !== $type && 'theme' !== $type) {
             return;
         }
-
-        $this->schedule->makeDue();
 
         try {
             foreach (($this->networks)()->ids() as $networkId) {

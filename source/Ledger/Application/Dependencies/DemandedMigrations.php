@@ -50,7 +50,7 @@ final class DemandedMigrations
     private array $demanded = [];
 
     public function __construct(
-        private readonly WalkedRun $run,
+        private readonly Conditions $conditions,
         private readonly UnmetDependencies $dependencies,
         private readonly KnownRows $rows,
         private readonly Presences $presences,
@@ -121,7 +121,7 @@ final class DemandedMigrations
         if (
             [] === $all
             || $isHopeless
-            || $this->run->hasUnmetCondition($file, $target)
+            || $this->conditions->hasUnmetCondition($file, $target)
         ) {
             return;
         }

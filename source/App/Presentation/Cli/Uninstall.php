@@ -66,7 +66,8 @@ final readonly class Uninstall
      * drops the tables of the core, which every network
      * of the installation shares: the ledger of the migrations
      * of every plugin and theme, the history of the runs, the jobs
-     * with what their seeds came to, and the versions of their schemas.
+     * with what their seeds came to, and the versions of their schemas;
+     * and removes the option `mihratsiia_seen_code` of each site.
      * the data the migrations and the seeds wrote stays as it is.
      * it is refused while a plugin, must-use plugin or theme
      * whose migrations the ledger keeps is installed,

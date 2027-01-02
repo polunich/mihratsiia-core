@@ -29,15 +29,18 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
 use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
+use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Origin;
 use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Trigger;
 
 /**
- * what a migrate run that nobody asked for leaves to an operator,
- * by what made it start; a run an operator started leaves nothing
+ * which of the outstanding migrations a migrate run takes:
+ * all of them where an operator started it;
+ * where the core did, its trigger decides what it leaves to an operator.
+ * either may be told to leave the batched ones to another run
  *
  * @internal
  */
-final readonly class LeftToOperator
+final readonly class RunScope
 {
     /**
      * an extension that runs after one a run left to the operator:
@@ -45,6 +48,13 @@ final readonly class LeftToOperator
      */
     public const string RUNS_AFTER_LEFT = Area::NAMESPACE_NAME
         . '/extension runs after one left to the operator';
+
+    /**
+     * an extension that runs after one a run left
+     * before its first batched migration: `extension`, that one
+     */
+    public const string RUNS_AFTER_LEFT_BATCHED = Area::NAMESPACE_NAME
+        . '/extension runs after one left before a batched migration';
 
     /**
      * the states an operator looks into first: the migration threw,
@@ -59,14 +69,36 @@ final readonly class LeftToOperator
 
     private function __construct(
         private ?Trigger $trigger,
+        /**
+         * whether the run stops an extension before its first
+         * batched migration. it does not go on past that one,
+         * as a later migration may drop what the batches read
+         */
+        public bool $leavesBatched,
     ) {}
 
     /**
-     * @param Trigger|null $trigger null for a run an operator started
+     * that of a run an operator starts
      */
-    public static function byRunOf(?Trigger $trigger): self
+    public static function whole(): self
     {
-        return new self($trigger);
+        return new self(null, leavesBatched: false);
+    }
+
+    public static function of(Origin $origin, bool $leavesBatched): self
+    {
+        return new self($origin->trigger, leavesBatched: $leavesBatched);
+    }
+
+    /**
+     * whether the run takes migrations of the extension:
+     * one that a page load started takes only an extension
+     * that migrates automatically, any other run takes each
+     */
+    public function includes(Extension $extension): bool
+    {
+        return Trigger::PageLoad !== $this->trigger
+            || $extension->declarations->isAutomatic;
     }
 
     /**
@@ -86,24 +118,13 @@ final readonly class LeftToOperator
     public function passesOver(Extension $extension, MigrationFile $file): bool
     {
         $isTaken = match ($this->trigger) {
-            null             => true,
-            Trigger::NewSite => TargetKind::Site === $file->targetKind,
-            Trigger::Check   => false,
+            null              => true,
+            Trigger::NewSite  => TargetKind::Site === $file->targetKind,
+            Trigger::PageLoad => false,
         };
 
         return ! $isTaken
             && $extension->declarations->manual->has($file->name);
-    }
-
-    /**
-     * whether the extension is left to the operator whole:
-     * a run that a check started takes those alone that migrate automatically,
-     * one on a site that is being created takes every extension
-     */
-    public function includes(Extension $extension): bool
-    {
-        return Trigger::Check === $this->trigger
-            && ! $extension->declarations->isAutomatic;
     }
 
     /**
@@ -113,6 +134,18 @@ final readonly class LeftToOperator
     {
         return new Reason(
             self::RUNS_AFTER_LEFT,
+            ['extension' => $left->value],
+        );
+    }
+
+    /**
+     * why an extension is held back that runs after one
+     * whose batched migration the run leaves
+     */
+    public static function runsAfterLeftBatched(ExtensionId $left): Reason
+    {
+        return new Reason(
+            self::RUNS_AFTER_LEFT_BATCHED,
             ['extension' => $left->value],
         );
     }

@@ -2,7 +2,7 @@
 
 `Polunich\Mihratsiia\Core\Migration\Domain\Context`
 
-what a migration is told about the one application it performs. for a site target the runner has already switched to that site, so `$wpdb->prefix` and the options are the site's; a migration reads its site from here, never from state its plugin or theme computed while loading for another site
+what a migration is told about the one application it performs. for a site target the runner has already switched to that site, so `$wpdb->prefix` and the options are the site's; a migration reads its site from here, never from state its plugin or theme computed while loading for another site. a text is translated to the language the site is set to, not to that of the user who started the run
 
 `final class Context`
 

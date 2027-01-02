@@ -4,7 +4,7 @@
 
 namespace Polunich\Mihratsiia\Core\Vendor\Composer\Autoload;
 
-class ComposerStaticInitMihratsiiaCore1_0_0_rc_3Prefixed
+class ComposerStaticInitMihratsiiaCore1_0_0_rc_4Prefixed
 {
     public static $prefixLengthsPsr4 = array (
         'P' =>
@@ -428,9 +428,9 @@ class ComposerStaticInitMihratsiiaCore1_0_0_rc_3Prefixed
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitMihratsiiaCore1_0_0_rc_3Prefixed::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitMihratsiiaCore1_0_0_rc_3Prefixed::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitMihratsiiaCore1_0_0_rc_3Prefixed::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitMihratsiiaCore1_0_0_rc_4Prefixed::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitMihratsiiaCore1_0_0_rc_4Prefixed::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitMihratsiiaCore1_0_0_rc_4Prefixed::$classMap;
 
         }, null, ClassLoader::class);
     }

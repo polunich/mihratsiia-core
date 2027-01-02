@@ -34,6 +34,7 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 
 /**
  * drops every table of the core, with what the ledger keeps of each extension,
+ * and removes the options of the core on the sites,
  * unless the code of an extension would find the ledger empty
  * and apply its migrations again over what they made:
  * the plugin, must-use plugin or theme of the extension
@@ -47,14 +48,15 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 final readonly class UninstallTables
 {
     /**
-     * @param Closure(): void $dropTables drops every table of the core
+     * @param Closure(): void $removeData removes every table of the core
+     *                                    and its options on the sites,
      *                                    with no check
      */
     public function __construct(
         private InstallationLock $installationLock,
         private Ownership $ownership,
         private AutomaticExtensions $automaticExtensions,
-        private Closure $dropTables,
+        private Closure $removeData,
     ) {}
 
     /**
@@ -108,7 +110,7 @@ final readonly class UninstallTables
         $gone = $this->ownership->goneExtensionIds();
 
         if ([] === $refusals) {
-            ($this->dropTables)();
+            ($this->removeData)();
         }
 
         return new UninstallReport(

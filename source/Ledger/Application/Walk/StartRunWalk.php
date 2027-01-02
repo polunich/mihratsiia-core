@@ -20,9 +20,12 @@
 
 declare(strict_types=1);
 
-namespace Polunich\Mihratsiia\Core\Ledger\Application\Dependencies;
+namespace Polunich\Mihratsiia\Core\Ledger\Application\Walk;
 
-use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\DemandedMigrations;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\ReadUnmetDependencies;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\RunScope;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Presences;
@@ -43,6 +46,7 @@ final readonly class StartRunWalk
         private ReadUnmetDependencies $readUnmetDependencies,
         private Presences $presences,
         private Networks $networks,
+        private IsBatched $isBatched,
     ) {}
 
     /**
@@ -58,7 +62,7 @@ final readonly class StartRunWalk
         SelectedExtensions $extensions,
         KnownRows $rows,
         array $targets,
-        LeftToOperator $leftToOperator,
+        RunScope $scope,
     ): RunWalk {
         $dependencies = ($this->readUnmetDependencies)($extensions, $rows);
         $demanded     = new DemandedMigrations(
@@ -80,7 +84,8 @@ final readonly class StartRunWalk
             $rows,
             $dependencies,
             $demanded,
-            $leftToOperator,
+            $scope,
+            $this->isBatched,
         );
     }
 }

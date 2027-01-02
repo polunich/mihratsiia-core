@@ -53,6 +53,10 @@ final class LocalFiles implements Files
      */
     private array $outcomes = [];
 
+    public function __construct(
+        private readonly Opcache $opcache,
+    ) {}
+
     /**
      * a directory is read entry by entry rather than matched by `glob()`,
      * which would read `[`, `*` and `?` in its path as a pattern
@@ -97,6 +101,30 @@ final class LocalFiles implements Files
     {
         return $this->inDirectory($directory)
             ?? (is_dir($directory) ? null : []);
+    }
+
+    #[Override]
+    public function entriesOfDirectory(string $directory): ?array
+    {
+        // an empty path, which `scandir()` refuses with a `ValueError`,
+        // names no directory
+        $names = '' === $directory
+            ? false
+            : @scandir($directory, SCANDIR_SORT_NONE);
+
+        if (false === $names) {
+            return null;
+        }
+
+        $paths = [];
+
+        foreach ($names as $name) {
+            if ('.' !== $name && '..' !== $name) {
+                $paths[] = self::path($directory, $name);
+            }
+        }
+
+        return $paths;
     }
 
     #[Override]
@@ -202,6 +230,8 @@ final class LocalFiles implements Files
 
             return $outcome['value'];
         }
+
+        $this->opcache->forget($path);
 
         $before = self::declared();
 

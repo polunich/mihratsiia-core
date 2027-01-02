@@ -20,15 +20,19 @@
 
 declare(strict_types=1);
 
-namespace Polunich\Mihratsiia\Core\Ledger\Application\Dependencies;
+namespace Polunich\Mihratsiia\Core\Ledger\Application\Walk;
 
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\DemandedMigrations;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
+use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\UnmetDependencies;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\EntryId;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\RunScope;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableExtensions;
+use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableMigrations;
 use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Migration\Domain\Refusal;
@@ -36,6 +40,7 @@ use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\TargetKind;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
+use Polunich\Mihratsiia\Core\Shared\Domain\Failures\Reason;
 
 /**
  * the walk of one migrate run over its targets, one at a time (`TargetWalk`),
@@ -46,9 +51,8 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
  * and one stopped or left waiting on a site is so on that site alone.
  * a run that names extensions takes, of those its migrations wait for,
  * the migrations needed alone (`DemandedMigrations`).
- * a run nobody asked for passes over the manual migrations,
- * and leaves an extension it may not take to an operator (`LeftToOperator`),
- * which holds back those that run after it
+ * an extension that the scope of the run leaves (`TakenMigrations`)
+ * holds back those that run after it
  *
  * @internal
  */
@@ -67,10 +71,12 @@ final class RunWalk
     private array $left = [];
 
     /**
-     * @var array<array-key, true> those of `$left` that the run leaves
-     *                             to an operator, by id
+     * @var array<array-key, Reason> by the id of each extension
+     *                               that the scope of the run leaves
+     *                               above the sites,
+     *                               why those that run after it are held back
      */
-    private array $withOperator = [];
+    private array $leftReasons = [];
 
     /**
      * @var list<Refusal> in the order found, one target after the other
@@ -90,14 +96,24 @@ final class RunWalk
 
     private bool $isOver = false;
 
+    private readonly TakenMigrations $takenMigrations;
+
     public function __construct(
         private readonly WalkedRun $run,
         public readonly SelectedExtensions $extensions,
         public readonly KnownRows $rows,
         private readonly UnmetDependencies $dependencies,
         private readonly DemandedMigrations $demanded,
-        private readonly LeftToOperator $leftToOperator,
-    ) {}
+        private readonly RunScope $scope,
+        IsBatched $isBatched,
+    ) {
+        $this->takenMigrations = new TakenMigrations(
+            $scope,
+            $rows,
+            $isBatched,
+            $run->hasUnmetCondition(...),
+        );
+    }
 
     /**
      * takes the migrations of the extensions on the target
@@ -112,21 +128,24 @@ final class RunWalk
      */
     public function over(Target $target, AvailableExtensions $runnable): void
     {
-        $extensions   = [];
-        $files        = [];
-        $withOperator = $this->withOperator;
+        $extensions  = [];
+        $files       = [];
+        $leftReasons = $this->leftReasons;
 
         foreach ($runnable as $id => $available) {
-            $considered = $this->rows->considered($available, $target);
+            $extension  = $available->extension;
+            $considered = $this->considered($available, $target);
 
-            if (isset($this->extensions->linked[$id])) {
-                $considered = $this->demanded->among($considered, $target);
-            }
+            $this->passOver($extension, $considered, $target);
 
-            $taken = $this->taken($available->extension, $considered, $target);
+            $taken = $this->takenMigrations->of(
+                $extension,
+                $considered,
+                $target,
+            );
 
             if (null === $taken) {
-                $withOperator[$id] = true;
+                $leftReasons[$id] = RunScope::runsAfterLeft($extension->id);
             }
 
             $considered = $taken ?? $considered;
@@ -136,7 +155,7 @@ final class RunWalk
                 [] !== $considered
                 || ! isset($this->extensions->linked[$id])
             ) {
-                $extensions[$id] = $available->extension;
+                $extensions[$id] = $extension;
                 $files[$id]      = $considered;
             }
         }
@@ -149,19 +168,58 @@ final class RunWalk
             $extensions,
             $files,
             $this->stopped,
-            $this->left + $withOperator,
+            $this->left + array_fill_keys(array_keys($leftReasons), true),
+            $this->takenMigrations,
         );
 
         $isWhole = $walk->walk();
 
         $this->isOver = $this->isOver || ! $isWhole;
 
-        $this->holdBack($walk, $files, $target, $withOperator);
+        foreach ($walk->leftBatched() as $id => $extensionId) {
+            $leftReasons[$id] = RunScope::runsAfterLeftBatched($extensionId);
+        }
+
+        $this->holdBack($walk, $files, $target, $leftReasons);
 
         if (! $target->isSite()) {
-            $this->stopped      = $walk->stopped();
-            $this->left         = $walk->left();
-            $this->withOperator = $withOperator;
+            $this->stopped     = $walk->stopped();
+            $this->left        = $walk->left();
+            $this->leftReasons = $leftReasons;
+        }
+    }
+
+    /**
+     * goes past a target above the sites and takes nothing there.
+     * an extension with a migration that the run leaves there
+     * is left on every target after it, as `over()` leaves it.
+     * what became outstanding there since the run began
+     * waits for a later run
+     *
+     * @throws DatabaseException
+     * @throws InvalidExtensionException when the code registers
+     *                                   an extension wrongly
+     * @throws ListenerFailedException when a listener of an event throws
+     */
+    public function past(Target $target, AvailableExtensions $runnable): void
+    {
+        foreach ($runnable as $id => $available) {
+            $extension = $available->extension;
+            $taken     = $this->takenMigrations->of(
+                $extension,
+                $this->considered($available, $target),
+                $target,
+            );
+
+            if (null === $taken) {
+                $reason = RunScope::runsAfterLeft($extension->id);
+            } elseif ($this->stopsAtFirst($taken, $target)) {
+                $reason = RunScope::runsAfterLeftBatched($extension->id);
+            } else {
+                continue;
+            }
+
+            $this->leftReasons[$id] = $reason;
         }
     }
 
@@ -217,72 +275,54 @@ final class RunWalk
     }
 
     /**
-     * the migrations of the extension that the run takes on the target,
-     * those it passes over left out; null where it leaves the extension there
-     * to an operator
+     * the migrations of the extension to consider on the target
      *
-     * @param list<MigrationFile> $considered
-     *
-     * @return list<MigrationFile>|null in the order given
+     * @return list<MigrationFile> in name order
      *
      * @throws DatabaseException
-     * @throws InvalidExtensionException when the code registers
-     *                                   an extension wrongly
-     * @throws ListenerFailedException when a listener of an event throws
      */
-    private function taken(
-        Extension $extension,
-        array $considered,
+    private function considered(
+        AvailableMigrations $available,
         Target $target,
-    ): ?array {
-        $taken = [];
+    ): array {
+        $considered = $this->rows->considered($available, $target);
 
-        foreach ($considered as $file) {
-            if ($this->isHeld($file, $target)) {
-                return null;
-            }
-
-            if ($this->leftToOperator->passesOver($extension, $file)) {
-                $this->rows->passOver(new EntryId($file->id(), $target));
-
-                continue;
-            }
-
-            $taken[] = $file;
-        }
-
-        if (! $this->leftToOperator->includes($extension)) {
-            return $taken;
-        }
-
-        foreach ($taken as $file) {
-            if (! $this->run->hasUnmetCondition($file, $target)) {
-                return null;
-            }
-        }
-
-        return $taken;
+        return isset($this->extensions->linked[$available->extension->id->value])
+            ? $this->demanded->among($considered, $target)
+            : $considered;
     }
 
     /**
-     * whether the migration stands where its extension waits for an operator;
-     * its condition is asked where that alone decides
+     * marks the migrations that the run passes over as it goes over
+     * the target, so it will not free a migration that needs one of them
+     *
+     * @param list<MigrationFile> $considered
+     */
+    private function passOver(
+        Extension $extension,
+        array $considered,
+        Target $target,
+    ): void {
+        foreach ($considered as $file) {
+            if ($this->scope->passesOver($extension, $file)) {
+                $this->rows->passOver(new EntryId($file->id(), $target));
+            }
+        }
+    }
+
+    /**
+     * whether the run stops before the first of the migrations it takes
+     *
+     * @param list<MigrationFile> $taken
      *
      * @throws DatabaseException
-     * @throws InvalidExtensionException when the code registers
-     *                                   an extension wrongly
-     * @throws ListenerFailedException when a listener of an event throws
+     * @throws InvalidExtensionException
+     * @throws ListenerFailedException
      */
-    private function isHeld(MigrationFile $file, Target $target): bool
+    private function stopsAtFirst(array $taken, Target $target): bool
     {
-        $status = $this->rows->status($file, $target);
-
-        if (! $this->leftToOperator->holdsAt($status->state())) {
-            return false;
-        }
-
-        return ! $this->run->hasUnmetCondition($file, $target)
-            || $this->leftToOperator->holdsAt($status->skipped()->state());
+        return [] !== $taken
+            && $this->takenMigrations->stopBefore($taken[0], $target);
     }
 
     /**
@@ -290,15 +330,15 @@ final class RunWalk
      *
      * @param array<array-key, list<mixed>> $files by extension id, what the run
      *                                             had to take on the target
-     * @param array<array-key, true> $withOperator the extensions left
-     *                                             to an operator there
-     *                                             or above, by id
+     * @param array<array-key, Reason> $leftReasons by the id of each extension
+     *                                              the scope of the run leaves
+     *                                              there or above
      */
     private function holdBack(
         TargetWalk $walk,
         array $files,
         Target $target,
-        array $withOperator,
+        array $leftReasons,
     ): void {
         $kind = $target->kind();
 
@@ -324,9 +364,8 @@ final class RunWalk
             $this->tell(
                 Refusal::ofExtension(
                     $extensionId,
-                    isset($withOperator[$before->value])
-                        ? LeftToOperator::runsAfterLeft($before)
-                        : RefusedExtensions::runsAfterRefused($before),
+                    $leftReasons[$before->value]
+                        ?? RefusedExtensions::runsAfterRefused($before),
                     [$kind],
                 ),
                 $extensionId,

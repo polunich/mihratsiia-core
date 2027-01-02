@@ -75,13 +75,7 @@ final readonly class MigrateCallHandler implements CallHandler
     #[Override]
     public function handle(Call $call): MigrateReport
     {
-        $report = ($this->migrate)(
-            $call->selection,
-            $call->limits,
-            $call->origin,
-            $call->jobId,
-        );
-
+        $report = ($this->migrate)($call);
         $siteId = $this->sites->servedId();
 
         $coversSite = $call->selection->includesSite($siteId)

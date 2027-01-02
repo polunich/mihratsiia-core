@@ -37,7 +37,7 @@ the one row is the job, with the fields `wp mihratsiia job list` gives a job:
 - `entry_point`, `string`: where the job came in
   - values: `admin`, `application`, `cli`, `php`, `automatic`
 - `trigger`, `string|null`: what made the core start it on its own; empty where an operator or code asked
-  - values: `new site`, `check`
+  - values: `new site`, `page load`
 - `user_id`, `int`: who started it, 0 for no one
 - `user_name`, `string|null`: the name WordPress shows for who started it; empty for no one and for a user deleted since
 - `stop_cause`, `string|null`: why it stopped: `operator`, `lock held`, `failure` or `network gone`

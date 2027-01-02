@@ -22,17 +22,22 @@ declare(strict_types=1);
 
 namespace Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job;
 
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\ChangesInstallation;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadStatus;
+use Polunich\Mihratsiia\Core\Ledger\Domain\AutomaticMigration\TakenExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateParameters;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Extension;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
-use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\LoadedCode;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Registry;
 use Polunich\Mihratsiia\Core\Migration\Domain\Identity\ExtensionId;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
-use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Trigger;
+use Polunich\Mihratsiia\Core\Shared\Domain\Lock\InstallationLock;
+use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
+use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
+use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Origin;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
 use Polunich\Mihratsiia\Core\Site\Domain\SiteFields;
 
@@ -40,7 +45,9 @@ use Polunich\Mihratsiia\Core\Site\Domain\SiteFields;
  * prepares the migrate run by which this process's own site applies
  * what its extensions ask for (`Extension::withAutomaticMigration()`),
  * with no operator asking for it. it writes nothing,
- * and prepares none that would apply nothing, so no empty job is kept
+ * and prepares none that would apply nothing
+ * or stop at the lock of the installation, so no empty job is kept.
+ * call it under the lock of the network
  *
  * @internal
  */
@@ -48,17 +55,18 @@ final readonly class PrepareAutomaticRun
 {
     public function __construct(
         private Registry $registry,
-        private LoadedCode $loadedCode,
+        private RefusedExtensions $refusedExtensions,
         private ReadStatus $readStatus,
+        private ChangesInstallation $changesInstallation,
+        private InstallationLock $installationLock,
         private Sites $sites,
     ) {}
 
     /**
-     * the run of the extensions that migrate automatically,
-     * with those they run after: one of these with a migration to apply
-     * holds them back. a process that does not carry the whole code
-     * of the site prepares none,
-     * as an extension it lacks may be the one another waits for
+     * @param Origin $origin that of the run
+     * @param bool $leavesBatched whether an extension stops
+     *                            before its first batched migration
+     *                            (`RunScope`)
      *
      * @return MigrateParameters|null null where it would apply nothing
      *
@@ -67,56 +75,45 @@ final readonly class PrepareAutomaticRun
      *                                   after each other in a cycle
      * @throws ListenerFailedException when the code fails otherwise
      *                                 while it registers
+     * @throws LockHeldException when it would change the installation
+     *                           while another network holds the lock of it
+     * @throws LockUnavailableException
      * @throws DatabaseException
      */
-    public function __invoke(Limits $limits): ?MigrateParameters
-    {
-        if (! $this->loadedCode->isWhole()) {
-            return null;
-        }
-
+    public function __invoke(
+        Origin $origin,
+        Limits $limits,
+        bool $leavesBatched,
+    ): ?MigrateParameters {
         $siteId     = $this->sites->servedId();
         $parameters = new MigrateParameters(
             SiteFields::withId($siteId),
-            self::selected($this->registry->extensions()),
+            array_map(
+                static fn(Extension $extension): ExtensionId => $extension->id,
+                TakenExtensions::of($this->registry->extensions()),
+            ),
             $limits,
             callsSitesAgain: false,
+            leavesBatched: $leavesBatched,
         );
-        $status = ($this->readStatus)(
-            $parameters->selection($siteId),
-            Trigger::Check,
-        );
+        $scope      = $parameters->scope($origin);
+        $selection  = $parameters->selection($siteId);
+        $extensions = $this->refusedExtensions->among($selection->extensions);
+        $status     = $this->readStatus->among($selection, $extensions, $scope);
 
-        return [] === $status->plannedEntries() ? null : $parameters;
-    }
-
-    /**
-     * the extensions that migrate automatically and every one they run after,
-     * directly or through others
-     *
-     * @param list<Extension> $extensions each after those it runs after
-     *
-     * @return list<ExtensionId> in the order given
-     */
-    private static function selected(array $extensions): array
-    {
-        $needed   = [];
-        $selected = [];
-
-        foreach (array_reverse($extensions) as $extension) {
-            $id = $extension->id->value;
-
-            if (! $extension->declarations->isAutomatic && ! isset($needed[$id])) {
-                continue;
-            }
-
-            $selected[] = $extension->id;
-
-            foreach ($extension->after as $before) {
-                $needed[$before->value] = true;
-            }
+        if ([] === $status->plannedEntries()) {
+            return null;
         }
 
-        return array_reverse($selected);
+        // asked about first: the lock is free almost always,
+        // which spares reading the rows of the installation
+        if (
+            $this->installationLock->isHeld()
+            && ($this->changesInstallation)($extensions, $scope)
+        ) {
+            throw LockHeldException::byAnotherNetwork(0);
+        }
+
+        return $parameters;
     }
 }

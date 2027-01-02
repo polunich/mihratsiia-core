@@ -30,6 +30,6 @@ namespace Polunich\Mihratsiia\Core;
  * as composer requires a file of a package once per name.
  * it declares nothing: the functions it calls are in the file it requires
  */
-require_once __DIR__ . '/bootstrap-functions-1.0.0-rc.3.php';
+require_once __DIR__ . '/bootstrap-functions-1.0.0-rc.4.php';
 
-register_1_0_0_rc_3();
+register_1_0_0_rc_4();

@@ -7,7 +7,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "POT-Creation-Date: \n"
-"Project-Id-Version: mihratsiia-core 1.0.0-rc.3\n"
+"Project-Id-Version: mihratsiia-core 1.0.0-rc.4\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: mihratsiia-core\n"
 "X-Generator: \n"
@@ -307,88 +307,94 @@ msgstr ""
 msgid "runs after extension \"%s\", whose migrations wait for an operator to apply them"
 msgstr ""
 
+#. translators: %s: the id of an extension
+#: source/Ledger/Presentation/Wording.php:170
+#, php-format
+msgid "runs after extension \"%s\", whose batched migration waits for an administrator to open a page of the admin, or for an operator to apply it"
+msgstr ""
+
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the id of the extension that declares the dependency
-#: source/Ledger/Presentation/Wording.php:172
+#: source/Ledger/Presentation/Wording.php:180
 #, php-format
 msgid "waits for migration %1$s by a dependency that extension \"%2$s\" declares, but no active code registers the extension of that migration: activate its plugin or theme"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the id of the extension that declares the dependency
-#: source/Ledger/Presentation/Wording.php:183
+#: source/Ledger/Presentation/Wording.php:191
 #, php-format
 msgid "waits for migration %1$s by a dependency that extension \"%2$s\" declares, but that migration was never applied and has no file: install a version of its plugin or theme that ships it"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the id of the extension that declares the dependency
-#: source/Ledger/Presentation/Wording.php:194
+#: source/Ledger/Presentation/Wording.php:202
 #, php-format
 msgid "waits for migration %1$s by a dependency that extension \"%2$s\" declares, but that migration is skipped while its condition does not hold: migrate again once it holds"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the id of the extension that declares the dependency
-#: source/Ledger/Presentation/Wording.php:205
+#: source/Ledger/Presentation/Wording.php:213
 #, php-format
 msgid "waits for migration %1$s by a dependency that extension \"%2$s\" declares, but that migration is not applied: apply it first"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the id of the extension that declares the dependency
-#: source/Ledger/Presentation/Wording.php:216
+#: source/Ledger/Presentation/Wording.php:224
 #, php-format
 msgid "waits for migration %1$s by a dependency that extension \"%2$s\" declares, but that migration waits for this one in turn: take one of the two dependencies out of the code"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the id of the extension that declares the dependency
-#: source/Ledger/Presentation/Wording.php:227
+#: source/Ledger/Presentation/Wording.php:235
 #, php-format
 msgid "waits for migration %1$s by a dependency that extension \"%2$s\" declares, but that migration applies to a narrower kind of target and runs after this one: take the dependency out of the code"
 msgstr ""
 
 #. translators: 1: the id of an extension, 2: the address of a site
-#: source/Ledger/Presentation/Wording.php:237
+#: source/Ledger/Presentation/Wording.php:245
 #, php-format
 msgid "extension \"%1$s\" is registered by code active on %2$s, which would apply its migrations again: deactivate that code on %2$s first"
 msgstr ""
 
 #. translators: 1: the id of an extension, 2: the kind of code it belongs to, a plugin, a must-use plugin or a theme, 3: where that code lies
-#: source/Ledger/Presentation/Wording.php:248
+#: source/Ledger/Presentation/Wording.php:256
 #, php-format
 msgid "extension \"%1$s\" belongs to the %2$s %3$s, which is installed and would apply its migrations again: delete it first"
 msgstr ""
 
 #. translators: %s: the id of an extension
-#: source/Ledger/Presentation/Wording.php:258
+#: source/Ledger/Presentation/Wording.php:266
 #, php-format
 msgid "extension \"%s\" migrates automatically, so a visit to a site would apply its migrations again: delete its plugin or theme first"
 msgstr ""
 
 #. translators: %s: what the code threw, as PHP or the database wrote it, in english
-#: source/Ledger/Presentation/Wording.php:267
+#: source/Ledger/Presentation/Wording.php:275
 #, php-format
 msgid "rollback failed: %s"
 msgstr ""
 
 #. translators: %d: the id of a job
-#: source/Ledger/Presentation/Wording.php:272
+#: source/Ledger/Presentation/Wording.php:280
 #, php-format
 msgid "job %d has not ended and could apply again what a rollback undoes: perform it to its end or stop it first"
 msgstr ""
 
 #. translators: 1: the id of a job, 2: how many migrations refuse to be undone, 3: how many sites gave no answer
-#: source/Ledger/Presentation/Wording.php:282
+#: source/Ledger/Presentation/Wording.php:290
 #, php-format
 msgid "job %1$d is not rolled back, as what is left of it cannot be undone whole (refusals: %2$d, sites not reached: %3$d)"
 msgstr ""
 
-#: source/Ledger/Presentation/Wording.php:290
+#: source/Ledger/Presentation/Wording.php:298
 msgid "the rollback failed or was refused on a site; what comes after it was left as it was"
 msgstr ""
 
-#: source/Ledger/Presentation/Wording.php:294
+#: source/Ledger/Presentation/Wording.php:302
 msgid "the file is missing on disk"
 msgstr ""
 
 #. translators: %d: how many networks of sites the installation of WordPress holds
-#: source/Ledger/Presentation/Wording.php:301
+#: source/Ledger/Presentation/Wording.php:309
 #, php-format
 msgid "the migration applies to the whole installation, which %d network shares; write a migration that undoes it"
 msgid_plural "the migration applies to the whole installation, which %d networks share; write a migration that undoes it"
@@ -396,45 +402,45 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: the id of a site
-#: source/Ledger/Presentation/Wording.php:311
+#: source/Ledger/Presentation/Wording.php:319
 #, php-format
 msgid "the network no longer has site %d; a repair forgets what was applied there"
 msgstr ""
 
 #. translators: %d: the id of a site
-#: source/Ledger/Presentation/Wording.php:319
+#: source/Ledger/Presentation/Wording.php:327
 #, php-format
 msgid "site %d is another site than the one this process serves; roll the migrate run back in a process of that site"
 msgstr ""
 
-#: source/Ledger/Presentation/Wording.php:325
+#: source/Ledger/Presentation/Wording.php:333
 msgid "the file was altered after it was applied"
 msgstr ""
 
-#: source/Ledger/Presentation/Wording.php:329
+#: source/Ledger/Presentation/Wording.php:337
 msgid "the migration is not reversible"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the target it is applied on, as "network 1" or "site 2", 3: the id of a run
-#: source/Ledger/Presentation/Wording.php:337
+#: source/Ledger/Presentation/Wording.php:345
 #, php-format
 msgid "migration %1$s, applied on %2$s, needs it: roll back run %3$d first"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the target it is recorded on, as "network 1" or "site 2"
-#: source/Ledger/Presentation/Wording.php:349
+#: source/Ledger/Presentation/Wording.php:357
 #, php-format
 msgid "migration %1$s, recorded as a baseline on %2$s, needs it, and no rollback undoes a baseline: write a migration that undoes this one"
 msgstr ""
 
 #. translators: 1: a migration of another extension, as its extension and its name, 2: the target it was begun on, as "network 1" or "site 2"
-#: source/Ledger/Presentation/Wording.php:360
+#: source/Ledger/Presentation/Wording.php:368
 #, php-format
 msgid "migration %1$s, stopped between its steps on %2$s, needs it: migrate until that one is applied, then roll its run back first"
 msgstr ""
 
 #. translators: %d: how many refusals of a run the history left out
-#: source/Ledger/Presentation/Wording.php:370
+#: source/Ledger/Presentation/Wording.php:378
 #, php-format
 msgid "%d more refusal was left out"
 msgid_plural "%d more refusals were left out"
@@ -442,19 +448,19 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: that an extension belongs to code that is no longer installed, 2: the kind of code that registers it, a plugin, a must-use plugin or a theme, 3: the address of a site, 4: the id of the extension
-#: source/Ledger/Presentation/Wording.php:393
+#: source/Ledger/Presentation/Wording.php:401
 #, php-format
 msgid "%1$s: if the %2$s is the same product moved, \"wp --url=%3$s mihratsiia migration hand-over %4$s\" hands the id over to it; if it is another product, deactivate it on %3$s, then \"wp --url=%3$s mihratsiia migration forget %4$s\" frees the id for it"
 msgstr ""
 
 #. translators: 1: that another process holds the lock, 2: the id of a run, 3: its kind, as migrate, repair, rollback, hand-over or forget, 4: the id of its job, 5: where it was asked from, as admin, application, CLI, PHP or automatic, 6: when it started
-#: source/Ledger/Presentation/Wording.php:444
+#: source/Ledger/Presentation/Wording.php:452
 #, php-format
 msgid "%1$s: run %2$d, a %3$s run of job %4$d asked from %5$s, running since %6$s"
 msgstr ""
 
 #. translators: 1: that another process holds the lock, 2: the id of a run, 3: its kind, as migrate, repair, rollback, hand-over or forget, 4: the id of its job, 5: where it was asked from, as admin, application, CLI, PHP or automatic, 6: the id of the user who asked, 7: when it started
-#: source/Ledger/Presentation/Wording.php:465
+#: source/Ledger/Presentation/Wording.php:473
 #, php-format
 msgid "%1$s: run %2$d, a %3$s run of job %4$d asked from %5$s by user %6$d, running since %7$s"
 msgstr ""

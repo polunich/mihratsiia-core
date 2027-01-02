@@ -28,9 +28,8 @@ namespace Polunich\Mihratsiia\Core\Ledger\Domain\Registrations;
 use InvalidArgumentException;
 
 /**
- * what any process can read about a registration, in one value.
- * kept with the registration as its site was checked,
- * it tells whether anything the check read has changed since
+ * the facts a process read, in one value:
+ * kept, it tells a later process whether any of them has changed since
  *
  * @internal
  */

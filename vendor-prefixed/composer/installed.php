@@ -2,8 +2,8 @@
   'root' => 
   array (
     'name' => 'polunich/mihratsiia-core',
-    'pretty_version' => '1.0.0-rc.3',
-    'version' => '1.0.0.0-RC3',
+    'pretty_version' => '1.0.0-rc.4',
+    'version' => '1.0.0.0-RC4',
     'reference' => NULL,
     'type' => 'library',
     'install_path' => __DIR__ . '/../',

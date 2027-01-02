@@ -25,19 +25,22 @@ namespace Polunich\Mihratsiia\Core\Ledger\Infrastructure;
 use Polunich\Mihratsiia\Core\Job\Domain\Deletion\JobsDeleting;
 use Polunich\Mihratsiia\Core\Job\Infrastructure\Composition as JobComposition;
 use Polunich\Mihratsiia\Core\Ledger\Application\AskSite;
+use Polunich\Mihratsiia\Core\Ledger\Application\AutomaticMigration\ForgetSeenCode;
+use Polunich\Mihratsiia\Core\Ledger\Application\AutomaticMigration\MigrateUnseenCode;
+use Polunich\Mihratsiia\Core\Ledger\Application\AutomaticMigration\ReadUnseenCode;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\Check;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\CheckCallHandler;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\PrepareExtensionCheck;
 use Polunich\Mihratsiia\Core\Ledger\Application\Check\RenewCheck;
 use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\FindEarlyDependents;
 use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\ReadUnmetDependencies;
-use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Application\Entries\ForgetSite;
 use Polunich\Mihratsiia\Core\Ledger\Application\Forget\Forget;
 use Polunich\Mihratsiia\Core\Ledger\Application\Forget\ForgetCallHandler;
 use Polunich\Mihratsiia\Core\Ledger\Application\HandOver\HandOver;
 use Polunich\Mihratsiia\Core\Ledger\Application\HandOver\HandOverCallHandler;
 use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\ApplyMigration;
+use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\ChangesInstallation;
 use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareAutomaticRun;
 use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareMigrateRun;
 use Polunich\Mihratsiia\Core\Ledger\Application\Migrate\Job\PrepareNetworkMigrateRun;
@@ -91,6 +94,8 @@ use Polunich\Mihratsiia\Core\Ledger\Application\Status\ReadTargetStatus;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\StatusCallHandler;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStaleChecks;
 use Polunich\Mihratsiia\Core\Ledger\Application\Status\Summaries\ReadStatusSummaries;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\IsBatched;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\Baselines;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Baselines\ReadHistoryTable;
 use Polunich\Mihratsiia\Core\Ledger\Domain\JobKinds\CheckJobKind;
@@ -145,7 +150,9 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Composition as SharedComposition;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Connection;
+use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Queries\SiteTables;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Schema\Schema;
+use Polunich\Mihratsiia\Core\Shared\Infrastructure\Installation\SiteOptions;
 use Polunich\Mihratsiia\Core\Site\Domain\Events\SiteForgotten;
 use Polunich\Mihratsiia\Core\Site\Domain\Events\SiteUnreached;
 use Polunich\Mihratsiia\Core\Site\Infrastructure\Composition as SiteComposition;
@@ -162,7 +169,7 @@ final readonly class Composition
      * a release that changes a table raises it, with the upgrade that takes
      * the tables of the version before to it (`Schema`)
      */
-    private const int SCHEMA_VERSION = 6;
+    private const int SCHEMA_VERSION = 7;
 
     /**
      * the lowest version of the core that may use the tables at this version;
@@ -170,7 +177,7 @@ final readonly class Composition
      * to the major version that brings the upgrade (`Schema`),
      * the first pre-release of it where one came before
      */
-    private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.3';
+    private const string COMPATIBLE_CORE_VERSION = '1.0.0-rc.4';
 
     public Schema $schema;
 
@@ -210,7 +217,9 @@ final readonly class Composition
 
     public PrepareMigrateRun $prepareMigrateRun;
 
-    public PrepareAutomaticRun $prepareAutomaticRun;
+    public MigrateUnseenCode $migrateUnseenCode;
+
+    public ForgetSeenCode $forgetSeenCode;
 
     public PrepareNetworkMigrateRun $prepareNetworkMigrateRun;
 
@@ -242,6 +251,8 @@ final readonly class Composition
 
     public FindUnmigratedExtensions $findUnmigratedExtensions;
 
+    private OptionSeenCode $seenCode;
+
     /**
      * registers with `Site` what serves and carries the ledger's kinds of call:
      * a handler and a codec each,
@@ -261,7 +272,8 @@ final readonly class Composition
         SiteComposition $site,
         JobComposition $job,
     ) {
-        $connection = $shared->connection;
+        $connection     = $shared->connection;
+        $this->seenCode = self::seenCode($shared);
 
         $this->schema = new Schema(
             $connection,
@@ -291,6 +303,7 @@ final readonly class Composition
                 4 => WpdbDependencies::create(...),
                 5 => WpdbRuns::tellCompletenessOfRollbacks(...),
                 6 => WpdbEntries::addApplyingRun(...),
+                7 => WpdbRuns::renameTriggerOfPageLoad(...),
             ],
             referencedSchemas: [$job->schema],
         );
@@ -349,6 +362,7 @@ final readonly class Composition
             $shared->clock,
             $shared->eventBus,
         );
+        $this->forgetSeenCode = new ForgetSeenCode($runs, $this->seenCode);
 
         $unappliedRemovals = new UnappliedRemovals($skips);
         $refusedExtensions = new RefusedExtensions(
@@ -385,10 +399,12 @@ final readonly class Composition
             $unappliedRemovals,
             $shared->networks,
         );
+        $isBatched    = new IsBatched($migration->resolver);
         $startRunWalk = new StartRunWalk(
             $readUnmetDependencies,
             $migration->presences,
             $shared->networks,
+            $isBatched,
         );
         $findEarlyDependents = new FindEarlyDependents($entries);
 
@@ -401,6 +417,16 @@ final readonly class Composition
             $findEarlyDependents,
             $shared->sites,
             $shared->networks,
+        );
+        $recordDependencies = new RecordDependencies(
+            $dependencies,
+            $shared->networks,
+        );
+        $changesInstallation = new ChangesInstallation(
+            $entries,
+            $isBatched,
+            $isApplicable,
+            $recordDependencies,
         );
         $this->migrate = new Migrate(
             $refusedExtensions,
@@ -426,7 +452,8 @@ final readonly class Composition
                 $shared->eventBus,
             ),
             new RecordRemovals($entries, $history, $shared->clock),
-            new RecordDependencies($dependencies, $shared->networks),
+            $recordDependencies,
+            $changesInstallation,
             $isApplicable,
             $history,
             $shared->monotonicClock,
@@ -616,11 +643,19 @@ final readonly class Composition
         $this->prepareMigrateRun = new PrepareMigrateRun(
             $this->requireExtensionSites,
         );
-        $this->prepareAutomaticRun = new PrepareAutomaticRun(
-            $migration->registry,
-            $migration->loadedCode,
-            $this->readStatus,
-            $shared->sites,
+        $this->migrateUnseenCode = new MigrateUnseenCode(
+            $shared->networkLock,
+            $this->seenCode,
+            new PrepareAutomaticRun(
+                $migration->registry,
+                $refusedExtensions,
+                $this->readStatus,
+                $changesInstallation,
+                $shared->installationLock,
+                $shared->sites,
+            ),
+            $job->startAndPerform,
+            $shared->clock,
         );
         $this->prepareNetworkMigrateRun = new PrepareNetworkMigrateRun(
             $this->requireExtensionSites,
@@ -799,6 +834,33 @@ final readonly class Composition
     }
 
     /**
+     * what every request asks, built with no other object of the module
+     */
+    public static function readUnseenCode(
+        SharedComposition $shared,
+        MigrationComposition $migration,
+    ): ReadUnseenCode {
+        return new ReadUnseenCode(
+            $migration->loadedCode,
+            $migration->registry,
+            $migration->files,
+            self::seenCode($shared),
+            $shared->clock,
+            $shared->coreVersion,
+        );
+    }
+
+    /**
+     * removes what the module keeps in the options of each site
+     *
+     * @throws DatabaseException
+     */
+    public function removeOptions(): void
+    {
+        $this->seenCode->removeEverywhere();
+    }
+
+    /**
      * removes what the module keeps: its tables with the version
      * of their schema
      *
@@ -819,5 +881,18 @@ final readonly class Composition
         $this->statusSummaries->remove($event->siteId);
         $this->registrations->remove($event->siteId);
         ($this->forgetSite)($event->siteId, $event->limits);
+    }
+
+    private static function seenCode(SharedComposition $shared): OptionSeenCode
+    {
+        return new OptionSeenCode(
+            $shared->sites,
+            new SiteOptions(
+                $shared->connection,
+                new SiteTables($shared->connection),
+            ),
+            $shared->connection,
+            $shared->coreTables,
+        );
     }
 }

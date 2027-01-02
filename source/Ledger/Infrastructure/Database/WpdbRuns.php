@@ -194,6 +194,28 @@ final readonly class WpdbRuns implements Runs
         )));
     }
 
+    /**
+     * the upgrade of the trigger `check`, by which version 6 of the tables
+     * keeps `Trigger::PageLoad`: a run left with it could not be read.
+     * a table that is not there is left so
+     *
+     * @throws DatabaseException
+     */
+    public static function renameTriggerOfPageLoad(
+        Connection $connection,
+    ): void {
+        $name = $connection->tableName(self::NAME);
+
+        if (! $connection->hasTable($name)) {
+            return;
+        }
+
+        $connection->write($connection->prepare(new Fragment(
+            'UPDATE %i SET `trigger` = %s WHERE `trigger` = %s',
+            [$name, Trigger::PageLoad->value, 'check'],
+        )));
+    }
+
     public function name(): string
     {
         return $this->connection->tableName(self::NAME);

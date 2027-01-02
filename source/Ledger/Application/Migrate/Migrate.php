@@ -27,38 +27,32 @@ namespace Polunich\Mihratsiia\Core\Ledger\Application\Migrate;
 
 use Closure;
 use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\KnownRows;
-use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\RunWalk;
-use Polunich\Mihratsiia\Core\Ledger\Application\Dependencies\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Application\Refusals\HeldBackKinds;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunHistory;
 use Polunich\Mihratsiia\Core\Ledger\Application\Skips\IsApplicable;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\RunWalk;
+use Polunich\Mihratsiia\Core\Ledger\Application\Walk\StartRunWalk;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\Entries;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Entries\RecordedRows;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateCall;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\MigrateReport;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\SelectedExtensions;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Removals\RemovalsOnTarget;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\Run;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunKind;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\Selection;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Selection\ServedSites;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Skips\Skips;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\InvalidExtensionException;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Owners\Presences;
 use Polunich\Mihratsiia\Core\Migration\Domain\Extensions\Scan\AvailableExtensions;
-use Polunich\Mihratsiia\Core\Migration\Domain\Files\MigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Targets\Target;
 use Polunich\Mihratsiia\Core\Shared\Domain\DatabaseException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
-use Polunich\Mihratsiia\Core\Shared\Domain\JobId;
-use Polunich\Mihratsiia\Core\Shared\Domain\Limits;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\InstallationLock;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\Lock;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockHeldException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockUnavailableException;
 use Polunich\Mihratsiia\Core\Shared\Domain\Lock\LockWait;
-use Polunich\Mihratsiia\Core\Shared\Domain\Origin\Origin;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Networks;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\SiteId;
 use Polunich\Mihratsiia\Core\Shared\Domain\Sites\Sites;
@@ -89,8 +83,9 @@ use Polunich\Mihratsiia\Core\Site\Application\NewSites;
  * may build on schema shared more widely; then each site this process serves
  * (`ServedSites`) in id order, switched to, with the extensions active there.
  * what one network applied to the installation is applied for the others,
- * so a run that has a migration to consider there also takes the lock
- * of the installation (`InstallationLock`), until it went through it.
+ * so a run that changes something there (`ChangesInstallation`)
+ * holds the lock of the installation (`InstallationLock`) as well
+ * while it goes over it.
  * a failure stops its extension on that target and the extensions that declare
  * it in `after` there; a failure on the installation or on the network stops
  * them on every target after it, a failure on a site on that site alone.
@@ -98,7 +93,8 @@ use Polunich\Mihratsiia\Core\Site\Application\NewSites;
  * back the rest of a network.
  * a migration that waits for one of another extension holds back
  * those after it, and is refused where that one was not applied (`RunWalk`).
- * a run nobody asked for leaves some of them to an operator (`LeftToOperator`).
+ * a run may leave some migrations to an operator
+ * or to another run (`RunScope`).
  * past the time limit no migration starts: each extension stops at its next
  * outstanding one, on every target, and the migrate run is not complete.
  *
@@ -126,14 +122,13 @@ final readonly class Migrate
         private ApplyMigration $applyMigration,
         private RecordRemovals $recordRemovals,
         private RecordDependencies $recordDependencies,
+        private ChangesInstallation $changesInstallation,
         private IsApplicable $isApplicable,
         private RunHistory $history,
         private MonotonicClock $monotonicClock,
     ) {}
 
     /**
-     * @param JobId $jobId the job the migrate run is a step of
-     *
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly, or extensions run
      *                                   after each other in a cycle
@@ -145,20 +140,15 @@ final readonly class Migrate
      * @throws LockUnavailableException
      * @throws DatabaseException
      */
-    public function __invoke(
-        Selection $selection,
-        Limits $limits,
-        Origin $origin,
-        JobId $jobId,
-    ): MigrateReport {
+    public function __invoke(MigrateCall $call): MigrateReport
+    {
         $wait = LockWait::start(
             $this->monotonicClock,
-            $limits->lockWaitSeconds,
+            $call->limits->lockWaitSeconds,
         );
 
         return $this->networkLock->take($wait->remainingSeconds())->run(
-            fn(): MigrateReport
-                => $this->run($selection, $limits, $wait, $origin, $jobId),
+            fn(): MigrateReport => $this->run($call, $wait),
         );
     }
 
@@ -174,52 +164,42 @@ final readonly class Migrate
      * @throws LockUnavailableException
      * @throws DatabaseException
      */
-    private function run(
-        Selection $selection,
-        Limits $limits,
-        LockWait $wait,
-        Origin $origin,
-        JobId $jobId,
-    ): MigrateReport {
+    private function run(MigrateCall $call, LockWait $wait): MigrateReport
+    {
         $deadline = Deadline::after(
             $this->monotonicClock,
-            $limits->timeLimitSeconds,
+            $call->limits->timeLimitSeconds,
         );
         $extensions = $this->refusedExtensions->claim(
-            $selection->extensions,
+            $call->selection->extensions,
             $wait,
         );
         $served = ServedSites::of(
-            $selection,
+            $call->selection,
             $this->sites,
             $this->networks,
             $this->newSites->siteId(),
         );
-        $leftToOperator = LeftToOperator::byRunOf($origin->trigger);
 
-        if (
-            ! $selection->includesNetwork
-            || ! $this->considersInstallation($extensions, $leftToOperator)
-        ) {
+        $changesInstallation = $call->selection->includesNetwork
+            && ($this->changesInstallation)($extensions, $call->scope());
+
+        if (! $changesInstallation) {
             return $this->execute(
-                $selection,
+                $call,
                 $deadline,
                 $extensions,
                 $served,
-                $origin,
-                $jobId,
                 null,
             );
         }
 
         return $this->installationLock->runExclusively(
             fn(Closure $release): MigrateReport => $this->execute(
-                $selection,
+                $call,
                 $deadline,
                 $extensions,
                 $served,
-                $origin,
-                $jobId,
                 $release,
             ),
             $wait->remainingSeconds(),
@@ -227,89 +207,39 @@ final readonly class Migrate
     }
 
     /**
+     * the migrate run, kept in the history from its start to its end
+     *
      * @param Closure(): void|null $releaseInstallation as `migrate()` takes it
      *
+     * @throws DatabaseException
      * @throws InvalidExtensionException when the code registers
      *                                   an extension wrongly
      * @throws ListenerFailedException when a listener of the migrate
      *                                 run's events throws
-     * @throws DatabaseException
      * @throws LockUnavailableException
      * @throws LockHeldException never: `RunHistory::execute()` declares it,
      *                           and the work takes no lock
      */
     private function execute(
-        Selection $selection,
+        MigrateCall $call,
         Deadline $deadline,
         SelectedExtensions $extensions,
         ServedSites $served,
-        Origin $origin,
-        JobId $jobId,
         ?Closure $releaseInstallation,
     ): MigrateReport {
         return $this->history->execute(
             RunKind::Migrate,
-            $origin,
-            $jobId,
+            $call->origin,
+            $call->jobId,
             null,
             fn(Run $run): MigrateReport => $this->migrate(
                 $run,
-                $selection,
+                $call,
                 $deadline,
                 $extensions,
                 $served,
                 $releaseInstallation,
             ),
-        );
-    }
-
-    /**
-     * whether the run considers a migration of the extensions
-     * on the installation (`StatusEntry::isConsidered()`),
-     * and does not pass over it, or records there a removed one
-     * or what one needs;
-     * no row is read where none of them has a migration there
-     *
-     * @throws DatabaseException
-     */
-    private function considersInstallation(
-        SelectedExtensions $extensions,
-        LeftToOperator $leftToOperator,
-    ): bool {
-        $target    = Target::installation();
-        $declaring = $extensions->runnable()->declaring($target->kind());
-
-        if ($declaring->isEmpty()) {
-            return false;
-        }
-
-        $extensionIds = $declaring->ids();
-        $rows         = new KnownRows(new RecordedRows($this->entries));
-        $entries      = $rows->at($target, $extensionIds);
-
-        foreach ($declaring as $id => $migrations) {
-            $extension = $migrations->extension;
-            $removals  = RemovalsOnTarget::of(
-                $extension,
-                $target,
-                $entries[$id],
-            );
-            $isTaken = array_any(
-                $rows->considered($migrations, $target),
-                static fn(MigrationFile $file): bool
-                    => ! $leftToOperator->passesOver($extension, $file),
-            );
-
-            if ($isTaken || $removals->isUnrecorded()) {
-                return true;
-            }
-        }
-
-        return $this->recordDependencies->isOutstanding(
-            $target,
-            $extensionIds,
-            $extensions->dependencies,
-            $rows,
         );
     }
 
@@ -331,7 +261,7 @@ final readonly class Migrate
      */
     private function migrate(
         Run $run,
-        Selection $selection,
+        MigrateCall $call,
         Deadline $deadline,
         SelectedExtensions $extensions,
         ServedSites $served,
@@ -353,11 +283,11 @@ final readonly class Migrate
             ),
             $extensions,
             $rows,
-            $selection->targets($this->networks->servedId(), $served),
-            LeftToOperator::byRunOf($run->origin->trigger),
+            $call->selection->targets($this->networks->servedId(), $served),
+            $call->scope(),
         );
 
-        if ($selection->includesNetwork) {
+        if ($call->selection->includesNetwork) {
             $this->applyAboveSites($walk, $heldBack, $rowsAfterRun, $releaseInstallation);
         }
 
@@ -377,8 +307,8 @@ final readonly class Migrate
 
     /**
      * applies what is outstanding on the installation, then on the network.
-     * without the lock of the installation the first is left as it is:
-     * the run had nothing to consider there as it began,
+     * without the lock of the installation the run changes nothing there:
+     * it had nothing to change as it began,
      * and what another network changed since is of a later run
      *
      * @param KnownRows $rowsAfterRun the rows as the run leaves them,
@@ -407,7 +337,12 @@ final readonly class Migrate
 
         // the rows of a target are read ahead,
         // for all the extensions by one query
-        if (null !== $releaseInstallation) {
+        if (null === $releaseInstallation) {
+            $declaring = $runnable->declaring($installation->kind());
+
+            $walk->rows->at($installation, $declaring->ids());
+            $walk->past($installation, $declaring);
+        } else {
             $walk->rows->at($installation, $extensionIds);
             $this->goOver($installation, $runnable, $walk, $rowsAfterRun);
 

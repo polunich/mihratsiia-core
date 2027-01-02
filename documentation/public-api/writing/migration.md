@@ -10,6 +10,8 @@ a change applied to a target, as often as its category says (`Files\MigrationCat
 
 a migration fails by throwing, or by a query it sends through `$wpdb` that fails: `$wpdb` tells a failure by its answer alone, which a migration may leave unread. from that query on, no query that may change data runs, and the migration fails once the call returns; a transaction the call left open is rolled back. a query that may fail runs under `$wpdb->suppress_errors()`, as `dbDelta()` runs those it expects to fail. this holds for every call into a migration, `up()`, `step()`, `down()` and `isApplicable()`, and for the queries that the listeners of what the call does send while it runs
 
+HTML is stored as the migration gives it, whoever started the run: wordpress filters none of it by what a user may store. a migration that stores what users wrote filters that itself, as by `wp_kses_post()`
+
 ## methods
 
 ### `up()`

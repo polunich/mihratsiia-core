@@ -29,7 +29,7 @@ use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunDeletionRefusals;
 use Polunich\Mihratsiia\Core\Ledger\Application\Runs\RunLockHolders;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Dependencies\UnmetDependency;
 use Polunich\Mihratsiia\Core\Ledger\Domain\JobKinds\RollBackJobKind;
-use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\LeftToOperator;
+use Polunich\Mihratsiia\Core\Ledger\Domain\Migrate\RunScope;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Owners\Ownership;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Refusals\RefusedExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\AutomaticExtensions;
@@ -157,10 +157,18 @@ final class Wording
                 ),
                 $reason->text('extension'),
             ),
-            LeftToOperator::RUNS_AFTER_LEFT => sprintf(
+            RunScope::RUNS_AFTER_LEFT => sprintf(
                 /* translators: %s: the id of an extension */
                 __(
                     'runs after extension "%s", whose migrations wait for an operator to apply them',
+                    'mihratsiia-core',
+                ),
+                $reason->text('extension'),
+            ),
+            RunScope::RUNS_AFTER_LEFT_BATCHED => sprintf(
+                /* translators: %s: the id of an extension */
+                __(
+                    'runs after extension "%s", whose batched migration waits for an administrator to open a page of the admin, or for an operator to apply it',
                     'mihratsiia-core',
                 ),
                 $reason->text('extension'),

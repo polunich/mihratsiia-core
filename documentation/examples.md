@@ -535,13 +535,19 @@ return new class extends Migration {
 
 ## let each site apply the migrations by itself
 
-an extension registered with `withAutomaticMigration()` needs no operator after an update: each site applies its migrations by an event of WP-Cron, `mihratsiia_migration_check_site`, and never in the request of a visitor or of a page of the admin. the event is due as soon as an update of a plugin or a theme ended, or as the plugins or the theme of the site changed, and once an hour besides.
+an extension registered with `withAutomaticMigration()` needs no operator after an update: the first request to a site that loads the new code applies its migrations before it is answered, be it made by a visitor, by a page of the admin or by a script. a request to the REST API of the core and a command of WP-CLI apply nothing unasked. on a network each site applies its own with the first request to it.
 
-WP-Cron runs the events of a site as somebody opens it. so on a network each site applies its own after its next visit, and until then the new code of the plugin runs over the tables as they were: it asks whether a new table or column is there before it relies on it.
+whoever made the request waits for the migrations. none starts past half the time a request may take, and the next request goes on from there. a batched migration, made for work that takes long, waits for a page of the admin that an administrator of the site opens, and goes on with the next one where the time ran out.
+
+the migrations run as `wp_loaded` fires, with nobody signed in. what the plugin does before, as on `init`, and a request answered while another one applies them, still find the tables as they were: the code asks whether a new table or column is there before it relies on it.
+
+a request that comes while the files of a release are being copied loads a part of them. as WordPress updates a plugin or a theme in use, it turns the plugin off or maintenance mode on, in which a site answers no request. a deployment that copies files over the old ones turns that mode on too, with `wp maintenance-mode activate`, or puts the release in place in one step.
+
+OPcache may keep the code of the release before. the site has it read each migration file anew, which the setting `opcache.restrict_api` may forbid: a deployment to such a server resets OPcache before it lets requests in, and the error log tells where it is needed.
 
 a migration that takes long or puts a load on the database is named in `withManualMigrations()` and waits for an operator, while those after it are applied. the code of the release does without it, and a later migration that relies on it names it in `withDependencies()` and waits with it. a site that is being created has no data yet, so the manual migrations of the site itself are applied there with the others.
 
-a migration that failed, broke off or was rolled back is not tried again by itself: the extension waits there for an operator, who starts a migrate run. an extension that runs after another waits as well while the other one has migrations to apply that wait for an operator.
+a migration that failed, broke off or was rolled back is not tried again by itself: the extension waits there for an operator, who starts a migrate run. an extension that runs after another waits as well while the other one has migrations to apply that wait for an operator. a migration whose condition comes to hold later, with no change of the code, waits up to an hour, then for the next request.
 
 an operator switches it off with the filter `mihratsiia_migration_migrates_site_automatically`, for one extension or for all, and cannot switch it on: only the plugin knows that its migrations can be applied with no operator there. the status tells of each migration whether the site applies it by itself.
 
@@ -785,11 +791,11 @@ wp mihratsiia job perform 12
 
 ## keep the migrations applied from the cron of the server
 
-an operator applies what no site applies by itself: the migrations of an extension registered without `withAutomaticMigration()`, those named manual, and those of a site nobody opens, whose WP-Cron does not run. a network that wants them applied while nobody is there to do it runs the commands from the cron of its server, for example every night at three: `0 3 * * * cd /path/to/wordpress && wp mihratsiia migration migrate --all-sites --time-limit=300`. a command covers one network, that of `DOMAIN_CURRENT_SITE` in `wp-config.php` unless `--url` names a site of another: an installation of several networks runs it once for each.
+an operator applies what no site applies by itself: the migrations of an extension registered without `withAutomaticMigration()`, those named manual, and those of a site nobody opens. a network that wants them applied while nobody is there to do it runs the commands from the cron of its server, for example every night at three: `0 3 * * * cd /path/to/wordpress && wp mihratsiia migration migrate --all-sites --time-limit=300`. a command covers one network, that of `DOMAIN_CURRENT_SITE` in `wp-config.php` unless `--url` names a site of another: an installation of several networks runs it once for each.
 
 a new site is migrated in the request that creates it, whatever its extensions declare, unless the filter `mihratsiia_migration_migrates_new_site` returns false.
 
-`check` brings the counts the core keeps of each site up to date and applies nothing. once the tables of the core are made, a site checks itself too: as an administrator of the site opens a page of the admin where the code registers something else than the last check kept, and by the event of WP-Cron that applies what the site applies by itself. the filter `mihratsiia_migration_checks_site_automatically` returning false leaves every check to an operator, and every migration with it. until a site is checked, the network tells its check stale from the moment WordPress stored other plugins or another theme for it, or ended an update of any.
+`check` brings the counts the core keeps of each site up to date and applies nothing. once the tables of the core are made, a site checks itself too: as an administrator of the site opens a page of the admin where the code registers something else than the last check kept, or where a plugin or a theme changed since. the filter `mihratsiia_migration_checks_site_automatically` returning false leaves every check to an operator, and does not stop what the site applies by itself. until a site is checked, the network tells its check stale from the moment WordPress stored other plugins or another theme for it, or ended an update of any.
 
 `migrate` applies what is outstanding on every site, and ends with exit code 1, which the cron reports, when a migration failed, a plugin or theme was refused, the lock is held elsewhere, a site was not reached, or a call of a site reached the time limit before it applied anything.
 

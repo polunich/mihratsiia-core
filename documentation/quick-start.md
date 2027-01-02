@@ -66,6 +66,8 @@ a migration is a PHP file that returns an object with the method `up()`. the fil
 
 a migration fails by throwing, or by a query of `$wpdb` that fails: from that query on, no query of the migration that may change data runs, and the migration fails. a query that may fail runs under `$wpdb->suppress_errors()`, as `dbDelta()` runs those it expects to fail.
 
+what a migration stores is the same whoever starts the run: HTML is kept as the migration gives it, and a text is translated to the language the site is set to. a migration that stores what users wrote filters that itself, as by `wp_kses_post()`.
+
 `up()` must be safe to run again: MySQL commits each change of a table's structure, as `CREATE TABLE`, `ALTER TABLE` or `DROP TABLE`, on its own, outside any transaction, so a migrate run cut off midway leaves part of the change behind, and the next migrate run applies the migration again. this one creates the table only where it does not exist.
 
 `gallery/migrations/site/2026_01_01_000001_create_albums.php`:

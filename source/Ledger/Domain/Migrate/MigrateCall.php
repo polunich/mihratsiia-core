@@ -41,12 +41,16 @@ final readonly class MigrateCall implements Call
 
     /**
      * @param JobId $jobId the job the call is a step of
+     * @param bool $leavesBatched whether an extension stops
+     *                            before its first batched migration
+     *                            (`RunScope`)
      */
     public function __construct(
         public Selection $selection,
         public Limits $limits,
         public Origin $origin,
         public JobId $jobId,
+        public bool $leavesBatched = false,
     ) {}
 
     #[Override]
@@ -69,6 +73,15 @@ final readonly class MigrateCall implements Call
             $this->limits->narrowedTo($bound),
             $this->origin,
             $this->jobId,
+            leavesBatched: $this->leavesBatched,
+        );
+    }
+
+    public function scope(): RunScope
+    {
+        return RunScope::of(
+            $this->origin,
+            leavesBatched: $this->leavesBatched,
         );
     }
 }

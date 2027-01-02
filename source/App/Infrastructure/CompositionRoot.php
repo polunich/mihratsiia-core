@@ -39,6 +39,7 @@ use Polunich\Mihratsiia\Core\App\Presentation\Hooks\PrefixedCopies;
 use Polunich\Mihratsiia\Core\App\Presentation\Hooks\SiteHealth;
 use Polunich\Mihratsiia\Core\App\Presentation\PublicApi\CopyRecord;
 use Polunich\Mihratsiia\Core\App\Presentation\RestApi\Declaration;
+use Polunich\Mihratsiia\Core\App\Presentation\RestApi\IsRequestToCore;
 use Polunich\Mihratsiia\Core\App\Presentation\RestApi\UseCases;
 use Polunich\Mihratsiia\Core\Job\Domain\JobFields;
 use Polunich\Mihratsiia\Core\Job\Domain\Sites\JobSiteFields;
@@ -60,6 +61,7 @@ use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobControl;
 use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobRecords;
 use Polunich\Mihratsiia\Core\Job\Presentation\PublicApi\JobStarter;
 use Polunich\Mihratsiia\Core\Job\Presentation\Wording as JobWording;
+use Polunich\Mihratsiia\Core\Ledger\Application\AutomaticMigration\ReadUnseenCode;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Registrations\AutomaticExtensions;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Runs\RunFields;
 use Polunich\Mihratsiia\Core\Ledger\Domain\Status\StatusEntryFields;
@@ -89,12 +91,12 @@ use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\ListOutcomes;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\ListRuns;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\RunArgument;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Cli\Runs\RunRows;
-use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\CheckSchedule;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\CheckSiteAutomatically;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\MarkChangedSites;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\MigrateNewSite;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\MigrateSiteAutomatically;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\Privacy as LedgerPrivacy;
+use Polunich\Mihratsiia\Core\Ledger\Presentation\Hooks\SeeToCodeAnew;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\ExtensionJobStarter;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\History;
 use Polunich\Mihratsiia\Core\Ledger\Presentation\PublicApi\Migrator;
@@ -186,7 +188,7 @@ final class CompositionRoot
      * against the lowest version of the core its tables keep;
      * a release sets it to its own, in the form of `CoreVersion`
      */
-    public const string VERSION = '1.0.0-rc.3';
+    public const string VERSION = '1.0.0-rc.4';
 
     /**
      * the lowest wordpress the core runs on; the registration
@@ -279,15 +281,22 @@ final class CompositionRoot
             self::processLimits(...),
             self::logger(),
         );
-        $checkSchedule          = new CheckSchedule();
+        $isRequestToCore          = new IsRequestToCore();
+        $migrateSiteAutomatically = new MigrateSiteAutomatically(
+            $isRequestToCore(...),
+            self::readUnseenCode(...),
+            static fn() => self::ledger()->migrateUnseenCode,
+            static fn() => self::migration()->callIsolation,
+            self::processLimits(...),
+            self::siteId(),
+            self::logger(),
+        );
+        $seeToCodeAnew = new SeeToCodeAnew(
+            static fn() => self::ledger()->forgetSeenCode,
+            self::siteId(),
+            self::logger(),
+        );
         $checkSiteAutomatically = new CheckSiteAutomatically(
-            $checkSchedule,
-            new MigrateSiteAutomatically(
-                static fn() => self::shared()->networkLock,
-                static fn() => self::ledger()->prepareAutomaticRun,
-                static fn() => self::job()->startAndPerform,
-                self::processLimits(...),
-            ),
             static fn() => self::ledger()->renewCheck,
             self::siteId(),
             self::logger(),
@@ -295,7 +304,6 @@ final class CompositionRoot
         $markChangedSites = new MarkChangedSites(
             MigrationComposition::siteChangeActions(),
             MigrationComposition::networkChangeActions(),
-            $checkSchedule,
             static fn() => self::ledger()->statusSummaries,
             static fn() => self::shared()->networks,
             self::logger(),
@@ -322,6 +330,7 @@ final class CompositionRoot
         );
 
         $migrateNewSite->boot();
+        $seeToCodeAnew->boot();
         $checkSiteAutomatically->boot();
         $markChangedSites->boot();
         $jobPrivacy->boot();
@@ -349,10 +358,12 @@ final class CompositionRoot
         // the notice of a prefixed copy is worded once the languages loaded
         self::atInit(self::followLocale(...));
         self::atInit($prefixedCopies->report(...));
-        self::atInit($checkSchedule->scheduleFirst(...));
 
+        // under WP-CLI the command of the operator decides what is applied
         if (self::isWpCli()) {
             self::addCommands();
+        } else {
+            $migrateSiteAutomatically->boot();
         }
 
         /**
@@ -630,15 +641,19 @@ final class CompositionRoot
     }
 
     /**
-     * drops every table of the core with no check, each module's,
-     * those that reference the jobs before the jobs,
-     * and last what they share, the versions of their schemas:
-     * `uninstall()` and the command drop them once their check passes
+     * removes all that the core keeps with no check:
+     * `uninstall()` and the command remove it once their check passes.
+     * of the tables, those that reference the jobs go before the jobs,
+     * and last what every module shares, the versions of their schemas.
+     * the options of the core on the sites go before the tables:
+     * a removal that fails midway leaves tables, which an operator notices,
+     * never options alone
      *
      * @throws DatabaseException
      */
-    public static function dropTables(): void
+    public static function removeData(): void
     {
+        self::ledger()->removeOptions();
         self::seed()->dropTables();
         self::ledger()->dropTables();
         self::job()->dropTables();
@@ -1130,7 +1145,7 @@ final class CompositionRoot
             self::shared()->installationLock,
             self::ledger()->ownership,
             new AutomaticExtensions(self::ledger()->registrations),
-            self::dropTables(...),
+            self::removeData(...),
         );
     }
 
@@ -1354,6 +1369,14 @@ final class CompositionRoot
             : get_current_blog_id();
     }
 
+    private static function readUnseenCode(): ReadUnseenCode
+    {
+        return LedgerComposition::readUnseenCode(
+            self::shared(),
+            self::migration(),
+        );
+    }
+
     private static function migration(): MigrationComposition
     {
         return self::$migration ??= new MigrationComposition(
@@ -1363,6 +1386,7 @@ final class CompositionRoot
             self::shared()->networks,
             self::shared()->sites,
             self::shared()->clock,
+            self::logger(),
         );
     }
 

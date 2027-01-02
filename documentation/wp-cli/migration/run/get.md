@@ -30,7 +30,7 @@ the one row is the run, with the fields `wp mihratsiia migration run list` gives
 - `entry_point`, `string`: where the work came in
   - values: `admin`, `application`, `cli`, `php`, `automatic`
 - `trigger`, `string|null`: what made the Mihratsiia core run on its own; empty where an operator or code asked
-  - values: `new site`, `check`
+  - values: `new site`, `page load`
 - `user_id`, `int`: who asked, 0 for no one
 - `user_name`, `string|null`: the name WordPress shows for who asked; empty for no one and for a user deleted since
 - `state`, `string`: `running`, `finished`, or `abandoned` where the process that executed the run died, or a failure ended it, before it recorded its end

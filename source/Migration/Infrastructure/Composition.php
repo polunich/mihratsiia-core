@@ -23,6 +23,7 @@ declare(strict_types=1);
 namespace Polunich\Mihratsiia\Core\Migration\Infrastructure;
 
 use Polunich\Mihratsiia\Core\Migration\Application\Calls\CallAtTarget;
+use Polunich\Mihratsiia\Core\Migration\Application\Calls\CallIsolation;
 use Polunich\Mihratsiia\Core\Migration\Application\Calls\TakeSteps;
 use Polunich\Mihratsiia\Core\Migration\Application\CreateMigrationFile;
 use Polunich\Mihratsiia\Core\Migration\Domain\Baselines\HistoryTables;
@@ -48,6 +49,7 @@ use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\CoreTables;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Database\Queries\SiteTables;
 use Polunich\Mihratsiia\Core\Shared\Infrastructure\Installation\SiteOptions;
 use Polunich\Mihratsiia\Core\Vendor\Psr\Clock\ClockInterface;
+use Polunich\Mihratsiia\Core\Vendor\Psr\Log\LoggerInterface;
 use wpdb;
 
 /**
@@ -58,6 +60,8 @@ use wpdb;
 final readonly class Composition
 {
     public CallAtTarget $callAtTarget;
+
+    public CallIsolation $callIsolation;
 
     public CreateMigrationFile $createMigrationFile;
 
@@ -102,12 +106,13 @@ final readonly class Composition
         Networks $networks,
         Sites $sites,
         ClockInterface $clock,
+        LoggerInterface $logger,
         ?Discovery $discovery = null,
         LoadedCode $loadedCode = new WordPressLoadedCode(),
     ) {
         $siteTables = new SiteTables($connection);
 
-        $this->files         = new LocalFiles();
+        $this->files         = new LocalFiles(new Opcache($logger));
         $this->installedCode = new WordPressInstalledCode();
         $this->loadedCode    = $loadedCode;
         $this->presences     = new OptionPresences(
@@ -121,10 +126,15 @@ final readonly class Composition
             $networks,
             $sites,
         );
-        $this->queryGuard   = new WpdbQueryGuard($database);
-        $this->callAtTarget = new CallAtTarget($this->queryGuard, $sites);
-        $this->takeSteps    = new TakeSteps($this->callAtTarget);
-        $this->registry     = new Registry(
+        $this->queryGuard    = new WpdbQueryGuard($database);
+        $this->callIsolation = new WordPressCallIsolation();
+        $this->callAtTarget  = new CallAtTarget(
+            $this->queryGuard,
+            $sites,
+            $this->callIsolation,
+        );
+        $this->takeSteps = new TakeSteps($this->callAtTarget);
+        $this->registry  = new Registry(
             $discovery ?? new ActionDiscovery($sites),
             new FilterAutomaticMigrationPolicy($sites),
         );

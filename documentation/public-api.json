@@ -939,8 +939,11 @@
                   "class": "Polunich\\Mihratsiia\\Core\\Migration\\Domain\\Extensions\\Extension"
                 }
               ],
-              "description": "has each site apply the migrations of the extension with no operator asking for it, once its code brought one: by an event of WP-Cron, never in the request of a visitor or of a page of the admin, soon after the plugins or the theme changed there or an update of them ended, and within an hour in any case. WP-Cron runs as the site is visited, so on a network each site applies its own after its next visit, and the code of the extension bears with a table or a column that is not there yet. left to an operator are the extension on a target where a migration of it failed, broke off or was rolled back, the manual ones (`withManualMigrations()`), and the extension while one it runs after has migrations to apply that are not applied so. an operator switches it off again by the filter `mihratsiia_migration_migrates_site_automatically`",
-              "details": [],
+              "description": "has each site apply the migrations of the extension with no operator asking for it: the first web request that loads code with something to apply applies it, whoever made the request, as `wp_loaded` fires and before the request is answered. a request to the REST API of the core and a command of WP-CLI apply nothing unasked. no migration starts past half the time the request may take, and the next request goes on from there. a batched one (`Batched`) waits for a page of the admin that an administrator of the site opens.",
+              "details": [
+                "a migration finds nobody signed in, and what it prints is discarded. code that runs before `wp_loaded`, and a request answered while another one applies the migrations, find the tables as they were, so the extension must work without a table or a column that a migration is still to add.",
+                "an operator is needed where a migration of the extension failed, broke off or was rolled back, for the manual ones (`withManualMigrations()`), and while an extension it runs after has migrations to apply that are not automatic. an operator switches it off by the filter `mihratsiia_migration_migrates_site_automatically`"
+              ],
               "parameters": [],
               "returns": {
                 "type": [
@@ -2808,7 +2811,8 @@
           "description": "a change applied to a target, as often as its category says (`Files\\MigrationCategory`). a migration file returns an instance: `return new class () implements Migration { ... };`",
           "details": [
             "`up()` must be safe to run again: mysql commits implicitly around DDL, so neither `up()` nor `down()` is ever one unit with the row of the ledger that records it. a migrate run that dies midway leaves part of the change behind, as do a `down()` that throws and a rollback that dies, and the next migrate run applies the migration again on top of what is left: a table is created where it does not exist, a column added where it is missing. a migration without DDL may open its own transaction on the connection it writes through",
-            "a migration fails by throwing, or by a query it sends through `$wpdb` that fails: `$wpdb` tells a failure by its answer alone, which a migration may leave unread. from that query on, no query that may change data runs, and the migration fails once the call returns; a transaction the call left open is rolled back. a query that may fail runs under `$wpdb->suppress_errors()`, as `dbDelta()` runs those it expects to fail. this holds for every call into a migration, `up()`, `step()`, `down()` and `isApplicable()`, and for the queries that the listeners of what the call does send while it runs"
+            "a migration fails by throwing, or by a query it sends through `$wpdb` that fails: `$wpdb` tells a failure by its answer alone, which a migration may leave unread. from that query on, no query that may change data runs, and the migration fails once the call returns; a transaction the call left open is rolled back. a query that may fail runs under `$wpdb->suppress_errors()`, as `dbDelta()` runs those it expects to fail. this holds for every call into a migration, `up()`, `step()`, `down()` and `isApplicable()`, and for the queries that the listeners of what the call does send while it runs",
+            "HTML is stored as the migration gives it, whoever started the run: wordpress filters none of it by what a user may store. a migration that stores what users wrote filters that itself, as by `wp_kses_post()`"
           ],
           "cases": [],
           "constants": [],
@@ -3200,7 +3204,7 @@
           "interfaces": [],
           "isSealed": false,
           "isExhaustive": false,
-          "description": "what a migration is told about the one application it performs. for a site target the runner has already switched to that site, so `$wpdb->prefix` and the options are the site's; a migration reads its site from here, never from state its plugin or theme computed while loading for another site",
+          "description": "what a migration is told about the one application it performs. for a site target the runner has already switched to that site, so `$wpdb->prefix` and the options are the site's; a migration reads its site from here, never from state its plugin or theme computed while loading for another site. a text is translated to the language the site is set to, not to that of the user who started the run",
           "details": [],
           "cases": [],
           "constants": [],
@@ -3582,7 +3586,8 @@
           "details": [
             "data that every site needs is no seed: a repeatable migration writes it, since no migrate run takes a seed, that of a new site included.",
             "a seed runs whole each time it is asked for, whatever ran before, and one that died midway runs again, so `run()` must be safe to repeat: it looks for a row before it adds it, or empties what it fills.",
-            "a seed fails by throwing, or by a query it sends through `$wpdb` that fails: from that query on, no query that may change data runs, and the seed fails once the call returns. a query that may fail runs under `$wpdb->suppress_errors()`"
+            "a seed fails by throwing, or by a query it sends through `$wpdb` that fails: from that query on, no query that may change data runs, and the seed fails once the call returns. a query that may fail runs under `$wpdb->suppress_errors()`",
+            "HTML is stored as the seed gives it, whoever started the job: wordpress filters none of it by what a user may store"
           ],
           "cases": [],
           "constants": [],
@@ -3740,7 +3745,7 @@
           "interfaces": [],
           "isSealed": false,
           "isExhaustive": false,
-          "description": "what a seed is told about the one run of it. for a site target the runner has already switched to that site, so `$wpdb->prefix` and the options are the site's; a seed reads its site from here, never from state its plugin or theme computed while loading for another site",
+          "description": "what a seed is told about the one run of it. for a site target the runner has already switched to that site, so `$wpdb->prefix` and the options are the site's; a seed reads its site from here, never from state its plugin or theme computed while loading for another site. a text is translated to the language the site is set to, not to that of the user who started the job",
           "details": [],
           "cases": [],
           "constants": [],
@@ -6689,7 +6694,7 @@
                   "class": "Polunich\\Mihratsiia\\Core\\App\\Domain\\UninstallReport"
                 }
               ],
-              "description": "drops every table of the core, with what the ledger keeps of each extension in every network of the installation, as the plugin that calls it is deleted: from its `uninstall.php`, which wordpress runs before it deletes the files. the tables are kept unless `wp-config.php` defines `MIHRATSIIA_ALLOW_UNINSTALL` as `true`, exactly, where the PHP error log tells of any other value; and while a plugin, must-use plugin or theme whose migrations the ledger keeps is installed, other than the one that calls it: its code would find the ledger empty and apply its migrations again. a plugin that drops its own tables forgets its extension first (`Migrator::forget()`). every copy of the core shares the tables, and they come back as soon as code of the core uses them again",
+              "description": "drops every table of the core, with what the ledger keeps of each extension in every network of the installation, and removes the option `mihratsiia_seen_code` of each site, as the plugin that calls it is deleted: from its `uninstall.php`, which wordpress runs before it deletes the files. the tables are kept unless `wp-config.php` defines `MIHRATSIIA_ALLOW_UNINSTALL` as `true`, exactly, where the PHP error log tells of any other value; and while a plugin, must-use plugin or theme whose migrations the ledger keeps is installed, other than the one that calls it: its code would find the ledger empty and apply its migrations again. a plugin that drops its own tables forgets its extension first (`Migrator::forget()`). every copy of the core shares the tables, and they come back as soon as code of the core uses them again",
               "details": [],
               "parameters": [
                 {
@@ -16873,9 +16878,9 @@
               "description": "a site that was created"
             },
             {
-              "name": "Check",
-              "value": "'check'",
-              "description": "the check a site makes of its own code, which found something to do"
+              "name": "PageLoad",
+              "value": "'page load'",
+              "description": "a page load that brought code the site had not seen to"
             }
           ],
           "constants": [],
@@ -18661,7 +18666,7 @@
           "name": "mihratsiia_migration_checks_site_automatically",
           "slug": "mihratsiia-migration-checks-site-automatically",
           "kind": "filter",
-          "description": "filters whether the core checks the site on its own: once an hour by the WP-Cron event `mihratsiia_migration_check_site`, soon after its plugins or its theme changed or were updated, and as an administrator of the site opens a page of the admin, where the code registers something else than the last check kept. the event applies the migrations of the extensions that migrate automatically (`Extension::withAutomaticMigration()`), and those alone; the check of a page applies nothing. without such an extension a site checks itself only once the tables of the core are made",
+          "description": "filters whether the core checks the site on its own, as an administrator of the site opens a page of the admin: where its plugins or its theme changed or were updated since the last check, or its code registers something else than that check kept. the check applies nothing, and a site checks itself only once the tables of the core are made",
           "details": [],
           "parameters": [
             {
@@ -18672,7 +18677,7 @@
                   "class": null
                 }
               ],
-              "description": "false leaves the site to the checks and the migrate runs an operator starts"
+              "description": "false leaves every check to an operator. it does not stop the migrations the site applies automatically"
             }
           ]
         },

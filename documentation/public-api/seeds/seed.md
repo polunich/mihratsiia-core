@@ -12,6 +12,8 @@ a seed runs whole each time it is asked for, whatever ran before, and one that d
 
 a seed fails by throwing, or by a query it sends through `$wpdb` that fails: from that query on, no query that may change data runs, and the seed fails once the call returns. a query that may fail runs under `$wpdb->suppress_errors()`
 
+HTML is stored as the seed gives it, whoever started the job: wordpress filters none of it by what a user may store
+
 ## methods
 
 ### `run()`

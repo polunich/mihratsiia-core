@@ -32,7 +32,9 @@ use Polunich\Mihratsiia\Core\Shared\Domain\Events\ListenerFailedException;
  * for a site target the runner has already switched to that site,
  * so `$wpdb->prefix` and the options are the site's; a migration reads its site
  * from here, never from state its plugin or theme computed while loading
- * for another site
+ * for another site.
+ * a text is translated to the language the site is set to,
+ * not to that of the user who started the run
  *
  * @api
  */

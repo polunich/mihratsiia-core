@@ -32,6 +32,14 @@
           "meaning": "the work of a site that applies the migrations of an extension with no operator asking for it, where the code of the extension switched it on."
         },
         {
+          "word": "seen code",
+          "meaning": "the code whose automatic migrations a site has seen to, kept by its fingerprint, so that a request of the same code looks no further."
+        },
+        {
+          "word": "fingerprint",
+          "meaning": "the digest of the facts a process read, as of the code of a site, by which a later one tells whether any of them has changed."
+        },
+        {
           "word": "manual migration",
           "meaning": "a migration that a run which starts by itself passes over and leaves to an operator, as one that takes long."
         },
@@ -179,7 +187,7 @@
         },
         {
           "word": "trigger",
-          "meaning": "what made the core start a job by itself: a new site, or the check a site makes by itself."
+          "meaning": "what made the core start a job by itself: a new site, or a page load that brought code the site had not seen to."
         },
         {
           "word": "lock",

@@ -173,7 +173,11 @@ throws:
 withAutomaticMigration(): Extension
 ```
 
-has each site apply the migrations of the extension with no operator asking for it, once its code brought one: by an event of WP-Cron, never in the request of a visitor or of a page of the admin, soon after the plugins or the theme changed there or an update of them ended, and within an hour in any case. WP-Cron runs as the site is visited, so on a network each site applies its own after its next visit, and the code of the extension bears with a table or a column that is not there yet. left to an operator are the extension on a target where a migration of it failed, broke off or was rolled back, the manual ones (`withManualMigrations()`), and the extension while one it runs after has migrations to apply that are not applied so. an operator switches it off again by the filter `mihratsiia_migration_migrates_site_automatically`
+has each site apply the migrations of the extension with no operator asking for it: the first web request that loads code with something to apply applies it, whoever made the request, as `wp_loaded` fires and before the request is answered. a request to the REST API of the core and a command of WP-CLI apply nothing unasked. no migration starts past half the time the request may take, and the next request goes on from there. a batched one (`Batched`) waits for a page of the admin that an administrator of the site opens.
+
+a migration finds nobody signed in, and what it prints is discarded. code that runs before `wp_loaded`, and a request answered while another one applies the migrations, find the tables as they were, so the extension must work without a table or a column that a migration is still to add.
+
+an operator is needed where a migration of the extension failed, broke off or was rolled back, for the manual ones (`withManualMigrations()`), and while an extension it runs after has migrations to apply that are not automatic. an operator switches it off by the filter `mihratsiia_migration_migrates_site_automatically`
 
 returns [`Extension`](../registering/extension.md)
 
